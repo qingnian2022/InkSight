@@ -6908,12 +6908,17 @@ button.sync-host:hover {
 }
 
 :root[data-theme="light"] .as-slider.on {
-  background: #ffe2ab;
+  /* 中性深色轨道，靠白的滑块和太阳描边区分状态，不用黄色 */
+  background: #3a423f;
 }
 
 :root[data-theme="light"] .as-slider.on::before {
-  background: radial-gradient(circle at 35% 30%, #ffd98a 0%, #ffb340 55%, #ff9a1f 100%);
-  box-shadow: 0 0 0 1px rgba(180, 120, 0, 0.16);
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%235b6663'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M12%202v2M12%2020v2M2%2012h2M20%2012h2M4.9%204.9l1.4%201.4M17.7%2017.7l1.4%201.4M19.1%204.9l-1.4%201.4M6.3%2017.7l-1.4%201.4'%2F%3E%3C%2Fsvg%3E");
+  background-size: 13px 13px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 2px rgba(16, 20, 18, 0.2);
 }
 
 .editor-scroll-mask {
