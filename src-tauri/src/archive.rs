@@ -218,3 +218,22 @@ pub fn export_zip(
     writer.finish().map_err(|e| format!("E_ZIP: {e}"))?;
     Ok(report)
 }
+
+/// 单文件导出：按字节原样复制。
+/// 之前文档也走 export_zip，于是 `笔记.md` 里装的是 ZIP 二进制，别的编辑器自然打不开。
+#[tauri::command]
+pub fn export_file(source: String, dest_file: String) -> Result<ExportReport, String> {
+    let src = PathBuf::from(&source);
+    if !src.is_file() {
+        return Err("E_NOT_FOUND: 源文件不存在".into());
+    }
+    let dest = PathBuf::from(&dest_file);
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("E_IO: {e}"))?;
+    }
+    let bytes = std::fs::copy(&src, &dest).map_err(|e| format!("E_IO: {e}"))?;
+    Ok(ExportReport {
+        files: 1,
+        bytes,
+    })
+}

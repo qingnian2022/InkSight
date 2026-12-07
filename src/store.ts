@@ -6,6 +6,7 @@ import {
   createDoc,
   dataDir,
   errorText,
+  exportDocInlined,
   exportZip,
   fileName,
   importDocs,
@@ -1551,19 +1552,30 @@ export async function exportAll() {
   }
 }
 
-/** 导出单个文档或文件夹：文档导出 .md，文件夹导出 zip。 */
+/** 导出单个文档或文件夹：文档导出 .md（小图内嵌），文件夹导出 zip。 */
 export async function exportNode(node: FsNode) {
   const dest = await save({
     title: node.isDir ? "导出文件夹 (zip)" : "导出文档",
     defaultPath: node.isDir ? `${node.name}.zip` : node.name,
-    filters: node.isDir ? [{ name: "Zip 压缩包", extensions: ["zip"] }] : undefined,
+    filters: node.isDir
+      ? [{ name: "Zip 压缩包", extensions: ["zip"] }]
+      : [{ name: "Markdown", extensions: ["md"] }],
   });
   if (!dest) return;
   try {
-    const report = await exportZip(state.root, dest, [node.path]);
-    notify(
-      `导出完成：${report.files} 个文件（${formatBytes(report.bytes)}），已保存到 ${dest}。`,
-    );
+    if (node.isDir) {
+      const report = await exportZip(state.root, dest, [node.path]);
+      notify(
+        `导出完成：${report.files} 个文件（${formatBytes(report.bytes)}），已保存到 ${dest}。`,
+      );
+      return;
+    }
+    // 文档：导出前把小于 512 KB 的本地图片转成 data URL，导出的 .md 自包含
+    const report = await exportDocInlined(node.path, dest, 512 * 1024);
+    const extra = report.skippedLarge
+      ? `；${report.skippedLarge} 张大于 512 KB 的图片仍是相对路径，未随文档导出`
+      : "";
+    notify(`导出完成：已内嵌 ${report.inlined} 张图片${extra}。`);
   } catch (err) {
     state.error = errorText(err);
   }

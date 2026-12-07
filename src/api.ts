@@ -80,6 +80,21 @@ export const importDocs = (destDir: string, sources: string[]) =>
 export const exportZip = (sourceRoot: string, destFile: string, entries: string[] | null) =>
   invoke<ExportReport>("export_zip", { sourceRoot, destFile, entries });
 
+/** 导出单个文档：本地小图内嵌成 data URL，导出后自包含。 */
+export const exportDocInlined = (source: string, destFile: string, maxBytes?: number) =>
+  invoke<{
+    filesScanned: number;
+    imagesFound: number;
+    inlined: number;
+    skippedLarge: number;
+    missing: number;
+    filesChanged: number;
+  }>("export_doc_inlined", { source, destFile, maxBytes });
+
+/** 单文件导出：按字节复制，不压缩、不改名。 */
+export const exportFile = (source: string, destFile: string) =>
+  invoke<ExportReport>("export_file", { source, destFile });
+
 /** 读取置顶列表（数据根 .md-rust.json）。 */
 export const pinList = (root: string) => invoke<string[]>("pin_list", { root });
 

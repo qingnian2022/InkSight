@@ -147,7 +147,7 @@ fn collect_markdown(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 /// 扫描 `![alt](path)`；只处理本地文件，http/data/blob 原样跳过
-fn inline_images(
+pub(crate) fn inline_images(
     text: &str,
     base_dir: &std::path::Path,
     max_bytes: u64,
@@ -252,5 +252,40 @@ pub fn repair_images(vault: String, max_bytes: Option<u64>) -> Result<ImageRepai
         }
     }
 
+    Ok(stats)
+}
+
+
+/// 导出单个文档前把本地小图内嵌成 data URL：导出后是自包含的 .md。
+/// 大于阈值的图片仍是相对路径，导出后不会带上（调用方据此提示用户）。
+#[tauri::command(rename_all = "camelCase")]
+pub fn export_doc_inlined(
+    source: String,
+    dest_file: String,
+    max_bytes: Option<u64>,
+) -> Result<ImageRepairReport, String> {
+    let src = std::path::PathBuf::from(&source);
+    if !src.is_file() {
+        return Err("E_NOT_FOUND: 源文件不存在".into());
+    }
+    let dest = std::path::PathBuf::from(&dest_file);
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("E_IO: {e}"))?;
+    }
+    let text = std::fs::read_to_string(&src).map_err(|e| format!("E_IO: {e}"))?;
+    let base = src.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let mut stats = ImageRepairReport {
+        files_scanned: 1,
+        images_found: 0,
+        inlined: 0,
+        skipped_large: 0,
+        missing: 0,
+        files_changed: 0,
+    };
+    let next = inline_images(&text, &base, max_bytes.unwrap_or(512 * 1024), &mut stats);
+    if stats.inlined > 0 {
+        stats.files_changed = 1;
+    }
+    std::fs::write(&dest, next).map_err(|e| format!("E_IO: {e}"))?;
     Ok(stats)
 }
