@@ -1,11 +1,11 @@
 {
-  "version": "1.2.12",
-  "notes": "v1.2.12",
-  "pub_date": "2026-12-07T01:27:28.655Z",
+  "version": "1.2.13",
+  "notes": "v1.2.13",
+  "pub_date": "2026-12-07T08:48:23.226Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUR3pNcHU0WnVycFdQR1lOYzFZcGpSZU1BK1JseTRtM0V3OUwrOXh4bTgvU3VlazhqWjZTUllIUW1WWitET1lPQy80VDBybTErVFNBb3RaK0I3YmxIS2crMkZMZnFXeUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjA2ODQ0CWZpbGU6SW5rc2lnaHRfMS4yLjEyX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjIuMTIKWHdmM09xRmxrMDJDNnFTcnJrYUN4cUtWSTVOUUhHK2NaUjBNeGtWWVJ3dGdDVEdkN1NpaFNVc05la3dXRGtHWUp2ZXRTd3JCaC9Nak5OdmQ3bXczQmc9PQo=",
-      "url": "https://gitee.com/hao-zhangjian/Inksight/releases/download/v1.2.12/Inksight_1.2.12_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUR3pNcHU0WnVycFZ1QzhTSU1QQjFDR0s1dlQ0MlJPeG44YzJoNHVxNWd6VGNVT1ZMdnpBcDBKdzFudW9wck5ObUtXN3Z0VldtUHQxQ0s3VzRYckZPQnBkZDZJZzBNVmdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjMzMjk4CWZpbGU6SW5rc2lnaHRfMS4yLjEzX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjIuMTMKYXVuUllyZ1N0THc4MWZnWjExcU1Xa3ZFbmE0ZDNtTGdZUkx5TmdUOE5HUHphV3hRdWFSRlEySEhqWTN6NEtWL2d4cis3MjBwTUpNbTBKcDhKZTJnQmc9PQo=",
+      "url": "https://gitee.com/hao-zhangjian/Inksight/releases/download/v1.2.13/Inksight_1.2.13_x64-setup.exe"
     }
   }
 }
