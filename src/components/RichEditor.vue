@@ -250,9 +250,58 @@ function clearSlashQuery(view: EditorView) {
   view.dispatch(state.tr.delete(from - hit[0].length, from));
 }
 
-/** 斜杠菜单：插入提示块（延后一帧，等 Crepe 自己的菜单清理完成） */
-function slashCallout(ctx: any, type: CalloutType) {
+/* ---------- 行内勾选：纯文本字符，可在任意行内位置使用 ---------- */
+
+const CHECK_OFF = "☐";
+const CHECK_ON = "☑";
+
+/** 在光标处插入一个勾选字符（列表项、引用、段落里都能用） */
+function slashInlineCheck(ctx: any) {
   try {
+    const view = ctx.get(editorViewCtx) as EditorView;
+    window.setTimeout(() => {
+      try {
+        clearSlashQuery(view);
+        const { from, to } = view.state.selection;
+        view.dispatch(view.state.tr.insertText(CHECK_OFF + " ", from, to));
+        view.focus();
+      } catch {
+        /* 忽略 */
+      }
+    }, 0);
+  } catch {
+    /* 忽略 */
+  }
+}
+
+/** 点中 ☐/☑ 本身才切换，其余位置的点击不受影响 */
+function onCheckClick(view: EditorView, event: MouseEvent) {
+  const info = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!info) return;
+  let $pos;
+  try {
+    $pos = view.state.doc.resolve(info.pos);
+  } catch {
+    return;
+  }
+  const parent = $pos.parent;
+  if (!parent.isTextblock) return;
+  const text = parent.textContent;
+  const offset = $pos.parentOffset;
+  const at = (index: number) =>
+    index >= 0 && index < text.length && (text[index] === CHECK_OFF || text[index] === CHECK_ON);
+  const index = at(offset) ? offset : at(offset - 1) ? offset - 1 : -1;
+  if (index < 0) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  const start = $pos.start() + index;
+  const next = text[index] === CHECK_ON ? CHECK_OFF : CHECK_ON;
+  view.dispatch(view.state.tr.insertText(next, start, start + 1));
+}
+
+/** 斜杠菜单：插入提示块（延后一帧，等 Crepe 自己的菜单清理完成） */
+function slashCallout(ctx: any, type: CalloutType) {  try {
     const view = ctx.get(editorViewCtx) as EditorView;
     window.setTimeout(() => {
       try {
@@ -463,6 +512,11 @@ async function mount() {
             icon: "",
             onRun: (ctx) => slashFoldBlock(ctx),
           });
+          group.addItem("inline-check", {
+            label: "行内勾选 ☐",
+            icon: "",
+            onRun: (ctx) => slashInlineCheck(ctx),
+          });
         },
       },
       [Crepe.Feature.Placeholder]: {
@@ -562,6 +616,9 @@ async function mount() {
     pmView.value = view;
     setPmView(view);
     setPmCtx(ctx);
+
+    // 行内勾选：点中 ☐/☑ 字符即切换
+    view.dom.addEventListener("mousedown", (event) => onCheckClick(view, event), true);
 
     // 阅读位置：按文档路径记在本地，再次打开时回到上次离开的地方
     if (!isReload) {
