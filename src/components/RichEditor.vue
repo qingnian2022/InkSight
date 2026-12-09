@@ -22,6 +22,7 @@ import { listNormalizePlugin } from "../editor/list-normalize";
 import { buildColorTopBarItems, closeColorPalette } from "../editor/color-commands";
 import { coloredTextCleanup, coloredTextSchema, mergeInlineColorHtml } from "../editor/inline-html";
 import { normalizeEmphasis } from "../editor/normalize-emphasis";
+import { ANY_MARKER_RE } from "../editor/markers";
 import { tableSchemaOverride } from "../editor/table-schema";
 import { attachToolbarOverflow } from "../editor/toolbarOverflow";
 import { setPmCtx } from "../editor/pmCtxRef";
@@ -112,6 +113,7 @@ let edited = false;
 let detachOverflow: (() => void) | null = null;
 let detachKeyGuard: (() => void) | null = null;
 let detachTableBreak: (() => void) | null = null;
+let detachQuoteCopy: (() => void) | null = null;
 let detachScrollbar: (() => void) | null = null;
 let detachTips: (() => void) | null = null;
 
@@ -166,6 +168,52 @@ function attachTableBreakGuard(view: EditorView) {
   };
   view.dom.addEventListener("keydown", handler, true);
   detachTableBreak = () => view.dom.removeEventListener("keydown", handler, true);
+}
+
+const QUOTE_MARKER_RE = new RegExp(ANY_MARKER_RE.source, "gi");
+
+function escapeHtml(text: string) {
+  return text.replace(/[&<>]/g, (ch) =>
+    ch === "&" ? "&amp;" : ch === "<" ? "&lt;" : "&gt;",
+  );
+}
+
+/** 选区是否碰到引用块（整块选中或只在块内选一段文字都算） */
+function selectionInQuote(view: EditorView) {
+  const { from, to, empty } = view.state.selection;
+  if (empty) return false;
+  let hit = false;
+  view.state.doc.nodesBetween(from, to, (node) => {
+    if (node.type.name === "blockquote") hit = true;
+  });
+  return hit;
+}
+
+/**
+ * 引用组件复制：Milkdown 的 clipboard 插件会把非纯文本选区重新序列化成
+ * Markdown，于是每行都带上 "> "。这里在引用内直接写纯文本，粘贴只得到内容。
+ */
+function attachQuoteCopyGuard(view: EditorView) {
+  detachQuoteCopy?.();
+  const handler = (event: ClipboardEvent) => {
+    if (!event.clipboardData || !selectionInQuote(view)) return;
+    const { from, to } = view.state.selection;
+    const text = view.state.doc
+      .textBetween(from, to, "\n", "\n")
+      .replace(QUOTE_MARKER_RE, "")
+      .replace(/^[/\s]+/, "")
+      .trim();
+    if (!text) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    event.clipboardData.setData("text/plain", text);
+    event.clipboardData.setData(
+      "text/html",
+      `<meta charset="utf-8">${escapeHtml(text).replace(/\n/g, "<br>")}`,
+    );
+  };
+  view.dom.addEventListener("copy", handler, true);
+  detachQuoteCopy = () => view.dom.removeEventListener("copy", handler, true);
 }
 
 /** 点击正文图片 → 语雀式暗色放大预览 */
@@ -256,6 +304,8 @@ async function teardown() {
   detachKeyGuard = null;
   detachTableBreak?.();
   detachTableBreak = null;
+  detachQuoteCopy?.();
+  detachQuoteCopy = null;
   detachScrollbar?.();
   detachScrollbar = null;
   detachTips?.();
@@ -696,6 +746,7 @@ async function mount() {
 
     attachDeleteGuard(view);
     attachTableBreakGuard(view);
+    attachQuoteCopyGuard(view);
     // 原生滚动条会占掉右缘、让 sticky 工具栏露出空白，改用悬浮滚动条
     if (host.value) {
       detachScrollbar?.();
