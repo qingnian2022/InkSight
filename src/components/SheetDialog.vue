@@ -30,6 +30,21 @@ const grid = ref<HTMLElement | null>(null);
 const computedGrid = computed(() => computeGrid(sheetStore.rows));
 const editing = ref("");
 
+/** 单元格内容变高时自动撑开行高（长文本折行 / 手动换行都适用） */
+function autoSize(el: HTMLTextAreaElement) {
+  el.style.height = "0px";
+  el.style.height = Math.max(27, el.scrollHeight) + "px";
+}
+
+const vAutoSize = {
+  mounted(el: HTMLTextAreaElement) {
+    autoSize(el);
+  },
+  updated(el: HTMLTextAreaElement) {
+    autoSize(el);
+  },
+};
+
 function cellKey(row: number, col: number) {
   return row + ":" + col;
 }
@@ -43,9 +58,10 @@ function cellValue(row: number, col: number) {
 function onCellFocus(event: FocusEvent, row: number, col: number) {
   setCursor(row, col);
   editing.value = cellKey(row, col);
-  const el = event.target as HTMLInputElement;
+  const el = event.target as HTMLTextAreaElement;
   void nextTick(() => {
     el.value = sheetStore.rows[row]?.[col] ?? "";
+    autoSize(el);
   });
 }
 
@@ -54,8 +70,8 @@ function onCellBlur() {
 }
 
 function cellAt(row: number, col: number) {
-  return grid.value?.querySelector<HTMLInputElement>(
-    `input[data-r="${row}"][data-c="${col}"]`,
+  return grid.value?.querySelector<HTMLTextAreaElement>(
+    `textarea[data-r="${row}"][data-c="${col}"]`,
   );
 }
 
@@ -100,9 +116,26 @@ function onCellKey(event: KeyboardEvent) {
   }
 }
 
+/** 在单元格内插入换行：Enter 仍用于下移，换行交给组合键 */
+function insertNewline(el: HTMLTextAreaElement, row: number, col: number) {
+  const start = el.selectionStart;
+  const end = el.selectionEnd;
+  el.value = el.value.slice(0, start) + "\n" + el.value.slice(end);
+  const caret = start + 1;
+  el.setSelectionRange(caret, caret);
+  sheetStore.rows[row][col] = el.value;
+  void nextTick(() => autoSize(el));
+}
+
 function onKey(event: KeyboardEvent, row: number, col: number) {
   const rows = sheetStore.rows;
   const width = rows[row]?.length ?? 1;
+  const el = event.target as HTMLTextAreaElement;
+  if (event.key === "Enter" && (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    insertNewline(el, row, col);
+    return;
+  }
   if (event.key === "Enter") {
     event.preventDefault();
     if (row + 1 >= rows.length) insertRowsAt(rows.length, 1);
@@ -112,10 +145,11 @@ function onKey(event: KeyboardEvent, row: number, col: number) {
     const nextCol = col + 1 < width ? col + 1 : 0;
     const nextRow = col + 1 < width ? row : Math.min(row + 1, rows.length - 1);
     focusCell(nextRow, nextCol);
-  } else if (event.key === "ArrowUp" && row > 0) {
+  } else if (event.key === "ArrowUp" && row > 0 && !el.value.slice(0, el.selectionStart).includes("\n")) {
+    // 多行单元格内先让上下键移动光标，到首/末行才跳格
     event.preventDefault();
     focusCell(row - 1, col);
-  } else if (event.key === "ArrowDown" && row + 1 < rows.length) {
+  } else if (event.key === "ArrowDown" && row + 1 < rows.length && !el.value.slice(el.selectionEnd).includes("\n")) {
     event.preventDefault();
     focusCell(row + 1, col);
   } else if (event.key === "Escape") {
@@ -235,17 +269,19 @@ async function copyTsv() {
                 :class="{ sel: isSelected(r, c) }"
                 @mousedown="onCellDown($event, r, c)"
               >
-                <input
+                <textarea
+                  v-auto-size
                   :data-r="r"
                   :data-c="c"
+                  rows="1"
                   :value="cellValue(r, c)"
                   :class="{ num: isNumeric(cell) }"
                   @focus="onCellFocus($event, r, c)"
                   @blur="onCellBlur"
-                  @input="sheetStore.rows[r][c] = ($event.target as HTMLInputElement).value"
+                  @input="sheetStore.rows[r][c] = ($event.target as HTMLTextAreaElement).value; autoSize($event.target as HTMLTextAreaElement)"
                   @keydown="onKey($event, r, c); onCellKey($event)"
                   @paste="onPaste($event, r, c)"
-                />
+                ></textarea>
                 <span
                   v-if="r === 0"
                   class="col-grip"
@@ -261,7 +297,7 @@ async function copyTsv() {
 
       <footer class="sheet-foot">
         <span class="sheet-hint">
-          从 Excel 粘贴可分列；Enter 下移、Tab 右移；拖表头右边缘调列宽；公式如 =SUM(B2:B4)
+          长文本自动折行；Shift+Enter 在单元格内换行；Enter 下移、Tab 右移；从 Excel 粘贴可分列
         </span>
         <button class="ghost-btn" @click="sheetStore.open = false">取消</button>
         <button class="primary-btn sheet-save" :disabled="sheetStore.saving" @click="saveSheet">

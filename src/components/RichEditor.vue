@@ -111,6 +111,7 @@ let seq = 0;
 let edited = false;
 let detachOverflow: (() => void) | null = null;
 let detachKeyGuard: (() => void) | null = null;
+let detachTableBreak: (() => void) | null = null;
 let detachScrollbar: (() => void) | null = null;
 let detachTips: (() => void) | null = null;
 
@@ -129,6 +130,42 @@ function attachDeleteGuard(view: EditorView) {
   };
   view.dom.addEventListener("keydown", handler, true);
   detachKeyGuard = () => view.dom.removeEventListener("keydown", handler, true);
+}
+
+/** 光标是否在表格单元格内（PM 结构判断，比 DOM 选区可靠） */
+function selectionInTableCell(view: EditorView) {
+  const $from = view.state.selection.$from;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const role = ($from.node(depth).type.spec as { tableRole?: string }).tableRole;
+    if (role === "cell" || role === "header") return true;
+  }
+  return false;
+}
+
+/**
+ * 表格单元格内换行：Milkdown 的 Shift+Enter 插入 hardbreak，
+ * 但 GFM 表格序列化会把 hardbreak 写成一个空格，重开文档换行就没了。
+ * 改成插入 <br> html atom——它在表格单元格里能正确往返 Markdown。
+ * 捕获阶段拦截，避免 Crepe 内置 keymap 先插入 hardbreak。
+ */
+function attachTableBreakGuard(view: EditorView) {
+  detachTableBreak?.();
+  const handler = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !(event.shiftKey || event.altKey)) return;
+    if (event.defaultPrevented || !view.editable) return;
+    if (!selectionInTableCell(view)) return;
+    const { state } = view;
+    const htmlType = state.schema.nodes.html;
+    if (!htmlType) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const tr = state.tr
+      .replaceSelectionWith(htmlType.create({ value: "<br>" }))
+      .scrollIntoView();
+    view.dispatch(tr);
+  };
+  view.dom.addEventListener("keydown", handler, true);
+  detachTableBreak = () => view.dom.removeEventListener("keydown", handler, true);
 }
 
 /** 点击正文图片 → 语雀式暗色放大预览 */
@@ -217,6 +254,8 @@ async function teardown() {
   detachOverflow = null;
   detachKeyGuard?.();
   detachKeyGuard = null;
+  detachTableBreak?.();
+  detachTableBreak = null;
   detachScrollbar?.();
   detachScrollbar = null;
   detachTips?.();
@@ -656,6 +695,7 @@ async function mount() {
     }
 
     attachDeleteGuard(view);
+    attachTableBreakGuard(view);
     // 原生滚动条会占掉右缘、让 sticky 工具栏露出空白，改用悬浮滚动条
     if (host.value) {
       detachScrollbar?.();

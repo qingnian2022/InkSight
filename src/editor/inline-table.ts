@@ -18,12 +18,27 @@ export function tableAt(view: EditorView, pos: number): { node: PmNode; pos: num
   return null;
 }
 
+/** Milkdown 把 <br> 当作行内 html atom；单元格换行靠它往返 */
+const BR_HTML = /^<br\s*\/?\s*>$/i;
+
+function isBreakNode(node: PmNode) {
+  return (
+    node.type.name === "hardbreak" ||
+    (node.type.name === "html" && BR_HTML.test(String(node.attrs.value ?? "").trim()))
+  );
+}
+
 export function readTable(node: PmNode): string[][] {
   const rows: string[][] = [];
   node.forEach((row) => {
     const cells: string[] = [];
     row.forEach((cell) => {
-      cells.push(cell.textContent);
+      let text = "";
+      cell.descendants((child) => {
+        if (child.isText) text += child.text ?? "";
+        else if (isBreakNode(child)) text += "\n";
+      });
+      cells.push(text);
     });
     rows.push(cells);
   });
@@ -31,7 +46,17 @@ export function readTable(node: PmNode): string[][] {
 }
 
 function paragraphOf(schema: Schema, text: string) {
-  return schema.nodes.paragraph.create(null, text ? schema.text(text) : null);
+  const brType = schema.nodes.html ?? schema.nodes.hardbreak;
+  const children: PmNode[] = [];
+  text.split(/\r\n|\r|\n/).forEach((part, index) => {
+    if (index > 0 && brType) {
+      children.push(
+        brType.create(brType.name === "html" ? { value: "<br>" } : undefined),
+      );
+    }
+    if (part) children.push(schema.text(part));
+  });
+  return schema.nodes.paragraph.create(null, children.length ? children : null);
 }
 
 /** 用二维数组重建 GFM 表格：首行是表头 */

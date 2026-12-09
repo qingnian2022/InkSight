@@ -6757,29 +6757,36 @@ button.sync-host:hover {
   font-weight: 400;
 }
 
-.sheet-grid tr.head input {
+.sheet-grid tr.head textarea {
   font-weight: 500;
   background: var(--surface);
 }
 
-.sheet-grid input {
+.sheet-grid textarea {
+  display: block;
   width: 132px;
-  height: 27px;
-  padding: 0 7px;
+  min-height: 27px;
+  padding: 4px 7px;
   border: none;
   outline: none;
+  resize: none;
+  overflow: hidden;
+  box-sizing: border-box;
   background: transparent;
   font-family: var(--font-sans);
   font-size: 12px;
+  line-height: 18px;
   color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.sheet-grid input.num {
+.sheet-grid textarea.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.sheet-grid input:focus {
+.sheet-grid textarea:focus {
   box-shadow: inset 0 0 0 2px var(--accent);
   background: var(--surface);
 }
@@ -6814,7 +6821,7 @@ button.sync-host:hover {
   table-layout: fixed;
 }
 
-.sheet-grid input {
+.sheet-grid textarea {
   width: 100%;
 }
 
@@ -6836,7 +6843,7 @@ button.sync-host:hover {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-.sheet-grid td.sel input {
+.sheet-grid td.sel textarea {
   background: transparent;
 }
 
@@ -6867,6 +6874,8 @@ button.sync-host:hover {
   vertical-align: top;
   line-height: 1.5;
   background: transparent;
+  /* 长英文串 / URL 不能把列撑破，按单元格宽度折行 */
+  overflow-wrap: anywhere;
 }
 
 .rich-editor .milkdown .ProseMirror tr > th:last-child,
@@ -6882,6 +6891,18 @@ button.sync-host:hover {
 .rich-editor .milkdown .ProseMirror td p {
   margin: 0;
   padding: 0;
+}
+
+/* 单元格内的 <br> atom：隐藏字面文本，用块级伪元素折行 */
+.rich-editor .milkdown .ProseMirror th span[data-type="html"][data-value="<br>"],
+.rich-editor .milkdown .ProseMirror td span[data-type="html"][data-value="<br>"] {
+  font-size: 0;
+}
+
+.rich-editor .milkdown .ProseMirror th span[data-type="html"][data-value="<br>"]::after,
+.rich-editor .milkdown .ProseMirror td span[data-type="html"][data-value="<br>"]::after {
+  content: "";
+  display: block;
 }
 
 .rich-editor .milkdown .ProseMirror th {

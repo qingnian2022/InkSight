@@ -23,6 +23,9 @@ export function parseCsv(text: string): SheetRows {
         } else {
           quoted = false;
         }
+      } else if (ch === "\r") {
+        // 字段内的 CRLF 统一成 LF：编辑器、<br> 回写都只认 LF
+        if (text[i + 1] !== "\n") cell += "\n";
       } else {
         cell += ch;
       }
@@ -57,14 +60,49 @@ export function serializeCsv(rows: SheetRows): string {
   return rows.map((row) => row.map(escape).join(",")).join("\r\n") + "\r\n";
 }
 
-/** 从 Excel / 网页复制出来的是 TSV */
+/** 从 Excel / 网页复制出来的是 TSV；带换行的字段会被 Excel 用引号包住 */
 export function parseTsv(text: string): SheetRows {
-  return text
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n")
-    .replace(/\n$/, "")
-    .split("\n")
-    .map((line) => line.split("\t"));
+  const src = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const rows: SheetRows = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          quoted = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"' && cell === "") {
+      quoted = true;
+    } else if (ch === "\t") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  // 末尾换行只结束上一行，不会再产生新行；中途的空行照常保留
+  if (cell !== "" || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.length ? rows : [[""]];
 }
 
 export function normalize(rows: SheetRows): SheetRows {
@@ -217,9 +255,15 @@ export function deleteColAt(index: number) {
   setCursor(sheetStore.cursorRow, Math.min(index, sheetStore.rows[0].length - 1));
 }
 
+/** TSV 字段：含制表符/换行/引号时加引号，粘回 Excel 才不会拆成多行 */
+export function tsvField(value: string): string {
+  const v = value ?? "";
+  return /[\t\n\r"]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+}
+
 /** 复制成 TSV，粘回 Excel 时能直接分列 */
 export function rowsToTsv(rows: SheetRows): string {
-  return rows.map((row) => row.join("\t")).join("\n");
+  return rows.map((row) => row.map(tsvField).join("\t")).join("\n");
 }
 
 /* ---------- 选区 ---------- */
@@ -255,7 +299,7 @@ export function selectionTsv(): string {
   const r = selectionRange();
   const lines: string[] = [];
   for (let row = r.r0; row <= r.r1; row += 1) {
-    lines.push(sheetStore.rows[row].slice(r.c0, r.c1 + 1).join("\t"));
+    lines.push(sheetStore.rows[row].slice(r.c0, r.c1 + 1).map(tsvField).join("\t"));
   }
   return lines.join("\n");
 }
