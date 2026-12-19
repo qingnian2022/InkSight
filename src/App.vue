@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
+import { playDocEnter, playEntrance, playSidebarToggle } from "./ui/motion";
 import ContextMenu from "./components/ContextMenu.vue";
 import ActivityRail from "./components/ActivityRail.vue";
 import FilesSidebar from "./components/FilesSidebar.vue";
@@ -715,6 +716,26 @@ watch(visibleModules, (list) => {
   if (!list.some((m) => m.key === state.module)) setModule("notes");
 });
 
+// 切换文档：正文块交错上浮（anime.js）
+watch(
+  () => state.activePath,
+  async () => {
+    await nextTick();
+    // 旧正文已在 store.activate / closeTab 里 await playDocLeave() 淡出过；
+    // 这里立刻给编辑区挂上入场类，新正文子块一落地就按 48ms 错峰上浮（与样式预览一致）
+    playDocEnter();
+  },
+);
+
+// 侧栏折叠 / 展开：内容横向滑入（anime.js）
+watch(
+  () => [state.railCollapsed, state.module],
+  async () => {
+    await nextTick();
+    window.setTimeout(() => playSidebarToggle(!state.railCollapsed), 30);
+  },
+);
+
 // 终端模块的主区就是终端本身：切进来时保证至少有一个会话在跑。
 // 注意只补会话，不动 termStore.open —— 那是「笔记页下沿 Dock」的开关，
 // 让它跟着模块走的话，从终端回到笔记会凭空多出一条终端。
@@ -735,6 +756,8 @@ onMounted(() => {
   void loadProfiles();
   void initSftpEvents();
   applySidebarWidth(sidebarWidth.value); // 恢复上次拖拽后的侧栏宽度
+  // 入场时间线：框架玻璃 → 侧栏 → 纸面 → 状态栏 → 正文交错上浮（anime.js）
+  void nextTick(() => window.setTimeout(playEntrance, 40));
   window.addEventListener("keydown", onKeydown);
   window.addEventListener("keydown", onTermKeyCapture, true);
   window.addEventListener("contextmenu", onContextMenu, true);

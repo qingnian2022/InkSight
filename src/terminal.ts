@@ -90,13 +90,13 @@ function cssVar(name: string, fallback: string) {
  */
 function terminalTheme(): ITheme {
   const dark = document.documentElement.dataset.theme === "dark";
-  const surface = cssVar("--surface", dark ? "#151d1a" : "#ffffff");
   const text = cssVar("--text-primary", dark ? "#d2d9d5" : "#1d2120");
   return {
-    background: surface,
+    // 终端透明：直接坐在主区的亚克力纸面上（见 acrylic.css 的 .term-dock）
+    background: "rgba(0, 0, 0, 0)",
     foreground: text,
     cursor: cssVar("--accent", dark ? "#84cdbd" : "#4a5050"),
-    cursorAccent: surface,
+    cursorAccent: cssVar("--surface-solid", dark ? "#18191b" : "#fbfbfb"),
     selectionBackground: dark ? "rgba(132, 205, 189, 0.26)" : "rgba(74, 80, 80, 0.16)",
     // 16 色是固定的语义色（见 tokens.css），不从 --accent 派生：
     // 换主题色时语法着色不该跟着变，否则 cyan 会再次和正文撞色
@@ -125,7 +125,7 @@ function applyTheme() {
 }
 
 watch(
-  () => [state.theme, state.accent, state.skin],
+  () => [state.theme, state.accent],
   () => applyTheme(),
   { flush: "post" },
 );
@@ -167,6 +167,8 @@ export function mountSession(id: number, host: HTMLElement) {
     // 不开这个开关，registerDecoration 会直接抛错（错误在 onData 回调里被吞掉，
     // 表现就是「什么都没发生」——排查过一次，别再删）
     allowProposedApi: true,
+    // 透明背景要显式开启，否则 xterm 会忽略 rgba 里的 alpha（亚克力纸面透不出来）
+    allowTransparency: true,
     fontFamily: cssVar("--font-mono", "Consolas, monospace"),
     fontSize: 13,
     lineHeight: 1.4,

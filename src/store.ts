@@ -28,6 +28,7 @@ import { namePromptState, openNamePrompt } from "./ui/namePrompt";
 import { openConfirm } from "./ui/confirmPrompt";
 import { showToast } from "./ui/toast";
 import { normalizeAvatar } from "./ui/avatar";
+import { playDocLeave } from "./ui/motion";
 import {
   fingerprint,
   serverLogin,
@@ -67,7 +68,6 @@ const LS_SERVER_AVATAR = "md-rust.server-avatar";
 const LS_SERVER_BASE = "md-rust.server-baseline";
 const LS_SERVER_CURSOR = "md-rust.server-cursor";
 const LS_ACCENT = "md-rust.accent";
-const LS_SKIN = "md-rust.skin";
 const LS_MODULE = "md-rust.module";
 
 export const isTauri = "__TAURI_INTERNALS__" in window;
@@ -75,8 +75,6 @@ export const isTauri = "__TAURI_INTERNALS__" in window;
 export type EditorMode = "source" | "rich";
 export type EditorWidth = "narrow" | "standard" | "wide" | "full";
 export type AccentTheme = "graphite" | "purple" | "blue" | "pink";
-/** 界面皮肤：default = 现有石墨卡片风；macos = macOS 一体式窗口 */
-export type Skin = "default" | "macos";
 
 /**
  * 工作台模块（活动栏图标）。
@@ -130,17 +128,17 @@ export const WORK_MODULES: {
   },
 ];
 
-/** 主题色候选：石墨为默认基调，其余三种只换主色，整套 chrome 自动派生。 */
+/** 主题色候选：第一颗为默认的 Arke signal 橙（key 沿用 graphite 以兼容旧存储），其余三种只换主色。 */
 export const ACCENT_THEMES: {
   key: AccentTheme;
   label: string;
   /** 菜单里的色点（用浅色模式的主色示意） */
   swatch: string;
 }[] = [
-  { key: "graphite", label: "石墨", swatch: "#4a5050" },
-  { key: "purple", label: "紫", swatch: "#7466cc" },
-  { key: "blue", label: "蓝", swatch: "#4d71bb" },
-  { key: "pink", label: "粉", swatch: "#a95a80" },
+  { key: "graphite", label: "橙", swatch: "#c2410c" },
+  { key: "purple", label: "紫", swatch: "#6d5df2" },
+  { key: "blue", label: "蓝", swatch: "#2f7bff" },
+  { key: "pink", label: "粉", swatch: "#e0558b" },
 ];
 
 /** 列宽档位：按编辑区宽度的百分比设置，值写到 --ed-max，两套内核共用。 */
@@ -165,7 +163,6 @@ export const state = reactive({
   activePath: "",
   theme: "light" as "light" | "dark",
   accent: "graphite" as AccentTheme,
-  skin: "macos" as Skin,
   editorMode: "rich" as EditorMode,
   editorWidth: "standard" as EditorWidth,
   sourceMode: false,
@@ -298,24 +295,17 @@ export function setAccent(accent: AccentTheme) {
   localStorage.setItem(LS_ACCENT, accent);
 }
 
-/** 切换界面皮肤；macOS 皮肤由 skin-macos.css 整套接管 token 与布局。 */
-export function setSkin(skin: Skin) {
-  state.skin = skin;
-  document.documentElement.dataset.skin = skin;
-  localStorage.setItem(LS_SKIN, skin);
-}
-
 /** 切换活动栏模块：只换侧栏，不动标签行与编辑器。 */
 export function setModule(module: WorkModule) {
   state.module = module;
   localStorage.setItem(LS_MODULE, module);
 }
 
-/** 色板里「默认」色点：macOS 皮肤下默认强调色是系统蓝 */
+/** 色板里「默认」色点：默认强调色是 Arke signal 橙 */
 export function accentSwatch(key: AccentTheme): string {
+  if (key === "graphite") return "#c2410c";
   const base = ACCENT_THEMES.find((t) => t.key === key);
-  if (state.skin === "macos" && key === "graphite") return "#007aff";
-  return base?.swatch ?? "#4a5050";
+  return base?.swatch ?? "#007aff";
 }
 
 /**
@@ -444,6 +434,8 @@ export async function openDoc(node: FsNode) {
 export async function activate(path: string) {
   if (state.activePath === path) return;
   await flush();
+  // 先让旧文档淡出上移（anime.js，160ms），再换 activePath；新正文的入场由 App.vue 里的 watcher 触发
+  await playDocLeave();
   state.activePath = path;
   state.readonly = state.editorMode === "source";
   state.saveState = "saved";
@@ -461,6 +453,8 @@ export async function closeTab(path: string) {
     await flush();
   }
   const wasActive = state.activePath === path;
+  // 关掉的是当前文档且还有下一份要展示：同样先淡出旧正文再切
+  if (wasActive && state.tabs.length > 1) await playDocLeave();
   state.tabs.splice(index, 1);
   if (wasActive) {
     const next = state.tabs[index] ?? state.tabs[index - 1] ?? null;
@@ -1713,8 +1707,6 @@ export async function init() {
   setAccent(
     storedAccent && ACCENT_THEMES.some((t) => t.key === storedAccent) ? storedAccent : "graphite",
   );
-
-  setSkin(localStorage.getItem(LS_SKIN) === "default" ? "default" : "macos");
 
   const storedModule = localStorage.getItem(LS_MODULE) as WorkModule | null;
   state.module =

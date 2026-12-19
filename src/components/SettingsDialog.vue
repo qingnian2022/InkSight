@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { openConfirm } from "../ui/confirmPrompt";
+import { popIn, pulse, veilSwitch } from "../ui/motion";
 import {
   ACCENT_THEMES,
   accentSwatch,
   notify,
   openAccountDialog,
   setAccent,
-  setSkin,
   setTheme,
   state,
-  type Skin,
 } from "../store";
 import { closeSettings, setFeature, settingsStore, type FeatureKey } from "../settings";
 import Icon from "./Icon.vue";
@@ -58,11 +57,6 @@ const FEATURES: { key: FeatureKey; label: string; desc: string }[] = [
   { key: "secrets", label: "凭据", desc: "账号密码与 API Key，加密存在安装目录" },
 ];
 
-const SKINS: { key: Skin; label: string }[] = [
-  { key: "macos", label: "macOS" },
-  { key: "default", label: "经典" },
-];
-
 function onKey(event: KeyboardEvent) {
   // 账号弹窗叠在设置之上，它开着时 Esc 只关它自己
   if (event.key !== "Escape" || !settingsStore.open || state.accountOpen) return;
@@ -77,6 +71,28 @@ function manageAccount() {
 
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+
+// 打开设置：卡片上浮弹入（anime.js）
+watch(
+  () => settingsStore.open,
+  async (open) => {
+    if (!open) return;
+    await nextTick();
+    popIn(document.querySelector(".settings-card"));
+  },
+);
+
+/** 切换深浅色：先用柔光遮罩盖住，再换色淡出（anime.js） */
+function pickTheme(theme: "light" | "dark") {
+  if (state.theme === theme) return;
+  veilSwitch(() => setTheme(theme));
+}
+
+/** 切换主题色：点在色点上弹一下（anime.js） */
+function pickAccent(key: (typeof ACCENT_THEMES)[number]["key"], event: MouseEvent) {
+  pulse(event.currentTarget as Element | null);
+  setAccent(key);
+}
 </script>
 
 <template>
@@ -98,8 +114,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
             <small>浅色 / 深色，作用于整个界面</small>
           </div>
           <div class="settings-seg">
-            <button :class="{ on: state.theme === 'light' }" @click="setTheme('light')">浅色</button>
-            <button :class="{ on: state.theme === 'dark' }" @click="setTheme('dark')">深色</button>
+            <button :class="{ on: state.theme === 'light' }" @click="pickTheme('light')">浅色</button>
+            <button :class="{ on: state.theme === 'dark' }" @click="pickTheme('dark')">深色</button>
           </div>
         </div>
 
@@ -117,25 +133,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
               :style="{ background: accentSwatch(theme.key) }"
               :title="theme.label"
               :aria-label="`主题色：${theme.label}`"
-              @click="setAccent(theme.key)"
+              @click="pickAccent(theme.key, $event)"
             />
-          </div>
-        </div>
-
-        <div class="settings-row">
-          <div class="settings-row-text">
-            <span>界面风格</span>
-            <small>一体式窗口 / 经典卡片</small>
-          </div>
-          <div class="settings-seg">
-            <button
-              v-for="skin in SKINS"
-              :key="skin.key"
-              :class="{ on: state.skin === skin.key }"
-              @click="setSkin(skin.key)"
-            >
-              {{ skin.label }}
-            </button>
           </div>
         </div>
       </section>

@@ -28,7 +28,40 @@ mod tray;
 mod util;
 mod vault;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use tauri::window::{Color, Effect, EffectsBuilder};
 use tauri::{Emitter, Manager};
+
+/// 系统亚克力（Acrylic）是否成功挂到主窗口上。
+/// 前端启动后查询一次：true → 撤掉 CSS 兜底壁纸，交给系统透明；false → 保留壁纸。
+struct AcrylicState(AtomicBool);
+
+/// 浅色 / 深色亚克力着色（Windows 上由窗口合成器负责着色，这里给的是叠在桌面模糊上的底色）
+const ACRYLIC_LIGHT: Color = Color(243, 242, 242, 90);
+const ACRYLIC_DARK: Color = Color(28, 29, 32, 110);
+
+fn apply_acrylic(window: &tauri::WebviewWindow, color: Color) -> tauri::Result<()> {
+    window.set_effects(EffectsBuilder::new().effect(Effect::Acrylic).color(color).build())
+}
+
+#[tauri::command]
+fn acrylic_state(state: tauri::State<'_, AcrylicState>) -> bool {
+    state.0.load(Ordering::Relaxed)
+}
+
+/// 深浅色切换时同步亚克力着色；没挂上亚克力（或非 Windows）时静默跳过。
+#[tauri::command]
+fn acrylic_set_theme(app: tauri::AppHandle, dark: bool) -> bool {
+    let state = app.state::<AcrylicState>();
+    if !state.0.load(Ordering::Relaxed) {
+        return false;
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return false;
+    };
+    apply_acrylic(&window, if dark { ACRYLIC_DARK } else { ACRYLIC_LIGHT }).is_ok()
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -67,10 +100,22 @@ pub fn run() {
                 }
                 Err(e) => eprintln!("[Inksight] 解析数据目录失败，本地图片可能无法加载：{e}"),
             }
+            // 亚克力半透明主题：给主窗口套上系统 Acrylic（衬在无边框透明窗口之下），
+            // 失败（旧系统 / 远程桌面等）时不报错，前端会保留 CSS 兜底壁纸。
+            let mut acrylic_on = false;
+            if let Some(window) = app.get_webview_window("main") {
+                match apply_acrylic(&window, ACRYLIC_LIGHT) {
+                    Ok(()) => acrylic_on = true,
+                    Err(e) => eprintln!("[Inksight] 系统亚克力不可用，使用壁纸兜底：{e}"),
+                }
+            }
+            app.manage(AcrylicState(AtomicBool::new(acrylic_on)));
             // 原托盘行为保持不变；托盘初始化失败仍会中断启动
             tray::setup(app)
         })
         .invoke_handler(tauri::generate_handler![
+            acrylic_state,
+            acrylic_set_theme,
             vault::vault_scan,
             doc::doc_read,
             doc::doc_write,

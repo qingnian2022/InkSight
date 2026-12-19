@@ -1,0 +1,440 @@
+/* ============================================================
+   Arke 亚克力半透明主题（Acrylic）· 玻璃与贴合布局层
+   ------------------------------------------------------------
+   在 app.css 之后加载，只做「换材质 / 换分区」的覆盖：
+   1. 窗口底下是壁纸：Tauri 桌面端由系统亚克力（Mica/Acrylic）提供真实透明，
+      浏览器 dev 用 --wallpaper 兜底；html.acrylic-on 时撤掉兜底壁纸。
+   2. 框架玻璃（标题栏 / 活动栏 / 侧栏 / 状态栏）：更透，壁纸从后面透上来；
+      纸面（主区）：Arke surface 近白，只透一点。
+   3. 无间隔贴合：容器之间 gap 0、圆角 0，只用 1px 玻璃细线分区。
+   4. 笔记里有底色的块（表格 / 引用 / 提示 / 代码）加淡橙洗色毛玻璃。
+   ============================================================ */
+
+/* ---------- 1. 壁纸层 ---------- */
+html,
+body {
+  background: transparent;
+}
+
+body {
+  background: var(--wallpaper);
+  background-attachment: fixed;
+}
+
+/* 原生亚克力生效（Rust 侧成功应用 Acrylic 后发出的 class）：交给系统，不再画兜底壁纸 */
+html.acrylic-on body {
+  background: transparent;
+}
+
+.app {
+  background: transparent;
+}
+
+/* ---------- 2. 玻璃材质通用 ---------- */
+.titlebar,
+.act-rail,
+.sidebar,
+.statusbar,
+.tabbar,
+.main {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+
+/* 框架玻璃：标题栏 / 活动栏 / 侧栏 / 状态栏 */
+.titlebar {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--glass-highlight);
+}
+
+.act-rail {
+  background: var(--surface-sunken);
+  border-right: 1px solid var(--border);
+}
+
+.sidebar {
+  background: var(--surface-sunken);
+  border-right: 1px solid var(--border);
+}
+
+/* 侧栏头部不再单独铺一层，露出侧栏本身的框架玻璃 */
+.rail-head {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+
+.statusbar {
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--glass-highlight);
+}
+
+/* 纸面（主区）：Arke surface 近白半透明 */
+.main {
+  background: var(--surface);
+}
+
+/* ---------- 3. 分区贴合：标签栏、工具栏融入纸面 ---------- */
+/* 空状态 / 笔记占位：不再二次铺纸面，直接露出主区的亚克力纸面，否则两层 0.9 叠成不透明 */
+.empty-state {
+  background: transparent;
+}
+
+/* 大纲右栏：框架玻璃，和主区纸面区分开 */
+.outline-drawer {
+  background: var(--surface-sunken);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+}
+
+/* 终端 Dock：不再铺第二层纸面，终端自己透明，直接坐在纸面上 */
+.term-dock {
+  background: transparent;
+}
+
+.term-pane .xterm,
+.term-pane .xterm-viewport,
+.term-pane .xterm-screen,
+.term-pane .xterm-screen canvas {
+  background: transparent !important;
+}
+
+/* 重载遮罩：用模糊玻璃代替纯色罩层 */
+.reload-overlay {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+
+.reload-card {
+  background: var(--overlay-bg);
+}
+
+/* 编辑器恢复滚动位置时的瞬时遮罩：跟随纸面，不要露出画布实色 */
+.editor-scroll-mask {
+  background: var(--surface);
+}
+
+/* 富文本引用块 / 表格容器里的嵌套说明卡：用洗色玻璃代替第二层纸面 */
+.sftp-card {
+  background: var(--tint-glass);
+  border-color: var(--tint-line);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+.tabbar {
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+}
+
+/* 标签栏：激活态是一枚独立指示条（.tab-indicator），由 anime.js 弹簧滑动到激活标签下方，
+   .tab 本身透明 —— 与样式预览一致 */
+.tabbar-track {
+  position: relative;
+}
+
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  background: var(--overlay-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 6px 16px -8px rgba(20, 23, 30, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+}
+
+:root[data-theme="dark"] .tab-indicator {
+  box-shadow:
+    0 6px 16px -8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+  background: transparent;
+  border-color: transparent;
+  transition: color 120ms ease;
+}
+
+.tab:hover {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.tab.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.editor-toolbar {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+
+.rich-editor .milkdown .milkdown-top-bar {
+  background: color-mix(in srgb, var(--text-primary) 4%, var(--surface));
+  border-bottom: 1px solid var(--border);
+}
+
+/* 活动栏选中项：单色 signal 橙柔光 + 左侧细条 */
+.act-btn.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.act-btn.on::before {
+  border-radius: 2px;
+}
+
+/* 自动保存开关：单色信号橙（去掉旧版月亮渐变） */
+.as-slider {
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+}
+
+.as-slider.on {
+  background: var(--accent);
+}
+
+.as-slider::before {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.25);
+}
+
+.as-slider.on::before {
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.2);
+}
+
+/* ---------- 4. 浮层 / 弹窗：近不透明纸 + 玻璃模糊 ---------- */
+.ctx-menu,
+.toast,
+.block-menu,
+.settings-card,
+.account-card,
+.sheet-card,
+.tpl-modal,
+.np-box,
+.cp-box,
+.reload-card,
+.sync-menu:not(.inline),
+.top-bar-heading-dropdown,
+.milkdown-code-block .language-picker .list-wrapper {
+  background: var(--overlay-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+  backdrop-filter: blur(24px) saturate(130%);
+  box-shadow: var(--glass-shadow), var(--shadow-overlay);
+}
+
+/* 模板卡片 / 名称输入框等嵌在弹窗里的面：用洗色玻璃，避免和弹窗纸面叠成不透明 */
+.np-input,
+.tpl-card {
+  background: var(--tint-glass);
+  border-color: var(--tint-line);
+}
+
+/* ---------- 4b. 启动动画页：整屏也走亚克力，不再铺实色画布 ---------- */
+.boot-mask {
+  background: color-mix(in srgb, var(--canvas) 58%, transparent);
+  -webkit-backdrop-filter: blur(36px) saturate(120%);
+  backdrop-filter: blur(36px) saturate(120%);
+}
+
+.settings-head {
+  background: var(--overlay-bg);
+}
+
+/* ---------- 5. 笔记内带底色的块：淡 signal 橙洗色毛玻璃 ---------- */
+.rich-editor .milkdown .ProseMirror blockquote:not(.md-callout):not(.md-foldblock) {
+  margin: 12px 0;
+  padding: 10px 16px;
+  border-left: 3px solid var(--accent) !important;
+  border-radius: 0 10px 10px 0;
+  background: var(--tint-glass) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* 提示块：底色统一为淡橙洗色毛玻璃，类型色只留在左侧竖条上 */
+html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout] {
+  border-left-width: 3px;
+  border-radius: 0 10px 10px 0;
+  background: var(--tint-glass) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* 表格 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block {
+  border: 1px solid var(--tint-line);
+  border-radius: 10px;
+  background: var(--tint-glass);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+.rich-editor .milkdown .ProseMirror th {
+  background: var(--tint-glass-strong);
+}
+
+/* 富文本代码卡片：顶栏 + 正文同一块毛玻璃 */
+.rich-editor .milkdown .milkdown-code-block .tools {
+  background: var(--tint-glass-strong);
+  border-color: var(--tint-line);
+}
+
+.rich-editor .milkdown .milkdown-code-block .codemirror-host {
+  background: var(--tint-glass);
+  border-color: var(--tint-line);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* 源码模式（CodeMirror）代码块与行内代码 */
+.editor-host .cm-codeblock {
+  background: var(--tint-glass);
+  box-shadow:
+    inset 1px 0 var(--tint-line),
+    inset -1px 0 var(--tint-line);
+}
+
+.editor-host .cm-codeblock-start {
+  box-shadow:
+    inset 1px 0 var(--tint-line),
+    inset -1px 0 var(--tint-line),
+    inset 0 1px var(--tint-line);
+}
+
+.editor-host .cm-codeblock-end {
+  box-shadow:
+    inset 1px 0 var(--tint-line),
+    inset -1px 0 var(--tint-line),
+    inset 0 -1px var(--tint-line);
+}
+
+.rich-editor .milkdown .ProseMirror :not(pre) > code,
+.editor-host .cm-inline-code {
+  background: var(--tint-glass);
+  border: 1px solid var(--tint-line);
+  border-radius: 5px;
+  color: var(--syn-keyword);
+}
+
+.rich-editor .milkdown .ProseMirror :not(pre) > code {
+  padding: 1px 5px;
+}
+
+/* 引用块里的行内代码不叠两层边框 */
+.rich-editor .milkdown .ProseMirror blockquote :not(pre) > code {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* ---------- 6. 正文标题前的单色竖条（Arke signal 橙） ---------- */
+.rich-editor .milkdown .ProseMirror h2 {
+  position: relative;
+  padding-left: 14px;
+}
+
+.rich-editor .milkdown .ProseMirror h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.3em;
+  width: 3px;
+  height: 0.86em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* ---------- 7. 滚动条：细、贴纸面 ---------- */
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-primary) 34%, transparent);
+}
+
+/* ---------- 8. 动效辅助：由 anime.js 驱动的元素初始隐藏放在 JS 里，这里只给动效提示 ---------- */
+.toast {
+  left: 50%;
+  transform: none;
+  translate: -50% 0;
+}
+
+/* 主题切换柔光遮罩（anime.js 淡入淡出） */
+.theme-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--canvas);
+}
+
+/* 切换文档：新正文子块交错上浮（620ms · stagger 48ms · outExpo，对应样式预览的入场）。
+   由 motion.ts 的 playDocEnter() 给 .rich-editor-body 临时挂 doc-entering 类触发，
+   用 CSS 动画而不是内联样式，避免和 ProseMirror 自身的重渲染打架。 */
+@keyframes doc-block-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rich-editor-body.doc-entering .ProseMirror > * {
+  animation: doc-block-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(1) { animation-delay: 0ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(2) { animation-delay: 48ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(3) { animation-delay: 96ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(4) { animation-delay: 144ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(5) { animation-delay: 192ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(6) { animation-delay: 240ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(7) { animation-delay: 288ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(8) { animation-delay: 336ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(9) { animation-delay: 384ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(10) { animation-delay: 432ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(11) { animation-delay: 480ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(12) { animation-delay: 528ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(13) { animation-delay: 576ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(14) { animation-delay: 624ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(15) { animation-delay: 672ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(16) { animation-delay: 720ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(n + 17) { animation-delay: 768ms; }
+
+/* 源码模式的行同步入场（单色淡入，不逐行错峰） */
+.rich-editor-body.doc-entering .cm-content > * {
+  animation: doc-block-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 减弱动态效果：不做任何装饰性过渡 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

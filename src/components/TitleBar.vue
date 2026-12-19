@@ -1,9 +1,21 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setAutoSave, state } from "../store";
 import { openSettings } from "../settings";
+import { pulse } from "../ui/motion";
 import Icon from "./Icon.vue";
+
+/** 自动保存开关：切换后让滑块弹一下（anime.js spring） */
+function toggleAutoSave() {
+  setAutoSave(!state.autoSave);
+  void nextTick(() => pulse(document.querySelector(".as-slider")));
+}
+
+function onSettingsClick(event: MouseEvent) {
+  pulse(event.currentTarget as Element | null);
+  openSettings();
+}
 
 /**
  * 自绘系统标题栏：去掉原生窗口边框后，这一条承担拖拽、双击最大化
@@ -50,18 +62,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <header
-    class="titlebar"
-    :class="{ 'is-macos': state.skin === 'macos' }"
-    data-tauri-drag-region
-  >
+  <header class="titlebar" data-tauri-drag-region>
     <div class="titlebar-left" data-tauri-drag-region>
       <img class="titlebar-logo" src="/app-icon.png" alt="" draggable="false" />
       <span class="titlebar-title" data-tauri-drag-region>Inksight</span>
     </div>
 
     <div class="titlebar-controls">
-      <button class="account-btn" title="设置" aria-label="设置" @click="openSettings">
+      <button class="account-btn" title="设置" aria-label="设置" @click="onSettingsClick">
         <Icon name="settings" :size="15" />
       </button>
 
@@ -69,7 +77,7 @@ onBeforeUnmount(() => {
         class="as-toggle"
         :title="state.autoSave ? '自动保存：开（停止输入约 0.8 秒写盘）' : '自动保存：关（Ctrl+S 手动写盘）'"
         :aria-pressed="state.autoSave"
-        @click="setAutoSave(!state.autoSave)"
+        @click="toggleAutoSave"
       >
         <span>自动保存</span>
         <span class="as-slider" :class="{ on: state.autoSave }" />

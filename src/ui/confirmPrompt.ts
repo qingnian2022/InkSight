@@ -2,7 +2,7 @@ import { reactive } from "vue";
 
 /**
  * 主题内确认弹窗（Promise 风格），替代系统 dialog。
- * Tauri 的 plugin-dialog 是原生窗口，和皮肤不搭，删除类确认统一走这里。
+ * Tauri 的 plugin-dialog 是原生窗口，和界面风格不搭，删除类确认统一走这里。
  */
 export const confirmPromptState = reactive({
   open: false,

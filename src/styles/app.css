@@ -38,8 +38,8 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
   border-radius: var(--r-sm);
 }
 
@@ -63,21 +63,20 @@ svg {
   display: grid;
   /* 活动栏（常驻） + 侧栏（可换模块、可折叠） + 主区 */
   grid-template-columns: var(--act-w) var(--rail-w) minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px;
-  transition: grid-template-columns 200ms ease;
+  gap: 0;
+  padding: 0;
+  transition: grid-template-columns var(--dur-pop) var(--ease-mac);
   position: relative;
 }
 
-/* 左侧目录栏拖拽调宽：盖在栏目间隙上的一条透明热区（只有鼠标指针样式，无高亮） */
+/* 左侧目录栏拖拽调宽：压在分界线上的透明热区（只有鼠标指针样式，无高亮） */
 .sidebar-resizer {
   position: absolute;
-  top: 12px;
-  bottom: 12px;
-  /* 12 内边距 + 活动栏 + 12 间隙 + 侧栏宽 + 2 */
-  left: calc(12px + var(--act-w) + 12px + var(--rail-w) + 2px);
+  top: 0;
+  bottom: 0;
+  left: calc(var(--act-w) + var(--rail-w) - 4px);
   width: 8px;
-  border-radius: 4px;
+  border-radius: 0;
   cursor: col-resize;
   z-index: 5;
 }
@@ -97,16 +96,16 @@ body.resizing .app-body {
 }
 
 /* 折叠侧栏：活动栏常驻不动，只把第二列收掉。
-   侧栏改成绝对定位，否则 0 宽列 + 两道 12px 间隙会在活动栏和主区之间留出 24px 空洞。 */
+   侧栏改成绝对定位，否则 0 宽列会在活动栏和主区之间多留一列空隙。 */
 .app.rail-collapsed .app-body {
   grid-template-columns: var(--act-w) minmax(0, 1fr);
 }
 
 .app.rail-collapsed .sidebar {
   position: absolute;
-  left: 12px;
-  top: 12px;
-  bottom: 12px;
+  left: var(--act-w);
+  top: 0;
+  bottom: 0;
   width: var(--rail-w);
   opacity: 0;
   pointer-events: none;
@@ -120,11 +119,9 @@ body.resizing .app-body {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 7px 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
+  padding: 8px 0;
+  background: var(--surface-sunken);
+  border-right: 0.5px solid var(--border);
   overflow: hidden;
 }
 
@@ -600,17 +597,18 @@ body.term-resizing {
   outline: none;
 }
 
-/* ---------- 自绘标题栏（系统栏）：深墨绿色带，全主题的识别点 ---------- */
+/* ---------- 自绘标题栏（系统栏）：窗口 chrome 色，发丝线分隔 ---------- */
 .titlebar {
   height: var(--titlebar-h);
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* 左侧图标 + 名称，右侧控件贴到右缘 */
+  justify-content: flex-start;
   /* 窗口按钮贴到右缘：右侧不留内边距；左侧给图标留 12px */
   padding: 0 0 0 12px;
   background: var(--titlebar-bg);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0.5px solid var(--border);
   user-select: none;
 }
 
@@ -640,6 +638,7 @@ body.term-resizing {
   display: flex;
   height: 100%;
   align-items: stretch;
+  margin-left: auto;
 }
 
 .win-btns {
@@ -657,7 +656,7 @@ body.term-resizing {
   height: 100%;
   padding: 0 12px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--text-secondary);
 }
 
 .as-slider {
@@ -665,9 +664,13 @@ body.term-resizing {
   width: 40px;
   height: 21px;
   border-radius: 20px;
-  background: #303136;
+  background: #d6d6da;
   flex: none;
   transition: background 0.4s;
+}
+
+:root[data-theme="dark"] .as-slider {
+  background: #3a3a3d;
 }
 
 /* 关态：普通实心滑块，不画太阳 */
@@ -680,7 +683,7 @@ body.term-resizing {
   height: 17px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.62);
-  transition: transform 0.4s, background 0.4s;
+  transition: transform 320ms var(--ease-mac-spring), background 240ms var(--ease-mac);
 }
 
 /* 开态：月亮 —— 暗面上留紫色边缘光和蓝色新月 */
@@ -726,12 +729,10 @@ body.term-resizing {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
+  background: var(--surface-sunken);
+  border-right: 0.5px solid var(--border);
   overflow: hidden;
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition: opacity 220ms var(--ease-mac), transform 220ms var(--ease-mac);
 }
 
 .rail-head {
@@ -792,9 +793,10 @@ body.term-resizing {
   align-items: center;
   gap: 8px;
   height: 34px;
+  margin: 0 6px;
   padding-right: 10px;
   border-radius: var(--r-sm);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
   white-space: nowrap;
   transition: background 120ms ease, color 120ms ease;
@@ -806,22 +808,9 @@ body.term-resizing {
 }
 
 .tree-row.selected {
-  background: var(--surface-active);
-  color: var(--accent-ink);
+  background: var(--row-active);
+  color: var(--accent);
   font-weight: 500;
-}
-
-/* 选中行的品牌色小竖条 */
-.tree-row.selected::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--accent);
 }
 
 /* 文件夹略重一档，让层级一眼看出来 */
@@ -852,7 +841,7 @@ body.term-resizing {
 }
 
 .tree-row .twisty svg {
-  transition: transform 120ms ease;
+  transition: transform 200ms var(--ease-mac);
 }
 
 .tree-row .twisty.open svg {
@@ -1039,9 +1028,6 @@ body.term-resizing {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
   overflow: hidden;
   position: relative;
 }
@@ -1066,8 +1052,8 @@ body.term-resizing {
   align-items: center;
   gap: 6px;
   padding: 0 10px;
-  background: var(--surface-sunken);
-  border-bottom: 1px solid var(--border);
+  background: var(--titlebar-bg);
+  border-bottom: 0.5px solid var(--border);
   overflow: hidden;
   user-select: none;
 }
@@ -1614,7 +1600,7 @@ body.term-resizing {
   flex-direction: column;
   background: var(--canvas);
   border-left: 1px solid var(--border);
-  transition: width 200ms ease, opacity 120ms ease;
+  transition: width 260ms var(--ease-mac), opacity 220ms var(--ease-mac);
   overflow: hidden;
   z-index: 5;
 }
@@ -1716,9 +1702,8 @@ body.term-resizing {
   align-items: center;
   gap: 16px;
   padding: 0 14px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  background: var(--titlebar-bg);
+  border-top: 0.5px solid var(--border);
   font-size: 12px;
   color: var(--text-tertiary);
   user-select: none;
@@ -1803,55 +1788,31 @@ body.term-resizing {
   flex: none;
 }
 
-/* ---------- 滚动条 ---------- */
-.tree::-webkit-scrollbar,
-.outline::-webkit-scrollbar,
-.milkdown::-webkit-scrollbar,
-.editor-host .cm-scroller::-webkit-scrollbar,
-.milkdown-code-block .cm-scroller::-webkit-scrollbar {
+/* ---------- 滚动条：细滚动条 ---------- */
+::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-.tree::-webkit-scrollbar-track,
-.outline::-webkit-scrollbar-track,
-.milkdown::-webkit-scrollbar-track,
-.editor-host .cm-scroller::-webkit-scrollbar-track,
-.milkdown-code-block .cm-scroller::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.tree::-webkit-scrollbar-thumb,
-.outline::-webkit-scrollbar-thumb,
-.milkdown::-webkit-scrollbar-thumb,
-.editor-host .cm-scroller::-webkit-scrollbar-thumb,
-.milkdown-code-block .cm-scroller::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 999px;
-  border: 3px solid transparent;
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 6px;
+}
+
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid transparent;
   background-clip: content-box;
 }
 
-.tree::-webkit-scrollbar-thumb:hover,
-.outline::-webkit-scrollbar-thumb:hover,
-.milkdown::-webkit-scrollbar-thumb:hover,
-.editor-host .cm-scroller::-webkit-scrollbar-thumb:hover,
-.milkdown-code-block .cm-scroller::-webkit-scrollbar-thumb:hover {
-  background: var(--text-tertiary);
-  background-clip: content-box;
-}
-
-.tree::-webkit-scrollbar-corner,
-.milkdown::-webkit-scrollbar-corner,
-.editor-host .cm-scroller::-webkit-scrollbar-corner {
+::-webkit-scrollbar-corner {
   background: transparent;
-}
-
-.tree::-webkit-scrollbar-thumb:hover,
-.outline::-webkit-scrollbar-thumb:hover,
-.editor-host .cm-scroller::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
-  background-clip: padding-box;
 }
 
 /* ---------- 响应式 ---------- */
@@ -2258,7 +2219,7 @@ body.term-resizing {
   margin: 1.2em 0;
   padding: 0.5em 1.1em 0.5em 1.2em;
   border-radius: 0 var(--r-md) var(--r-md) 0;
-  /* 中性底：引用不该跟主题色走（macOS 皮肤下 accent 是系统蓝） */
+  /* 中性底：引用不该跟主题色走（默认 accent 是系统蓝） */
   background: color-mix(in srgb, var(--text-primary) 4%, transparent);
   color: var(--text-secondary);
   box-sizing: border-box;
@@ -2759,8 +2720,8 @@ body.term-resizing {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--titlebar-bg);
+  border-bottom: 0.5px solid var(--border);
 }
 
 .md-toolbar-left,
@@ -3593,10 +3554,15 @@ body.term-resizing {
   height: 28px;
   padding: 0 12px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--titlebar-fg);
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--text-secondary);
   font-size: 12px;
   transition: background 120ms ease;
+}
+
+:root[data-theme="dark"] .sync-pill {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
 }
 
 .sync-pill:hover {
@@ -3693,7 +3659,7 @@ body.term-resizing {
   height: 16px;
   border-radius: 50%;
   background: var(--text-tertiary);
-  transition: transform 120ms ease, background 120ms ease;
+  transition: transform 320ms var(--ease-mac-spring), background 240ms var(--ease-mac);
 }
 
 .sync-auto.on .sync-auto-knob {
@@ -3799,36 +3765,6 @@ body.term-resizing {
   color: var(--accent-ink);
 }
 
-/* 主题色面板里的「界面风格」分组 */
-.accent-divider {
-  height: 1px;
-  margin: 6px 4px;
-  background: var(--border);
-}
-
-.accent-group-label {
-  margin: 4px 0 2px;
-  padding: 0 9px;
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-.accent-skin-glyph {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  flex: none;
-  box-shadow: inset 0 0 0 0.5px rgba(20, 24, 23, 0.14);
-}
-
-.accent-skin-glyph.default {
-  background: linear-gradient(90deg, #4a5050 0 50%, #f2f2f4 50% 100%);
-}
-
-.accent-skin-glyph.macos {
-  background: linear-gradient(180deg, #ff5f57 0 33%, #febc2e 33% 66%, #28c840 66% 100%);
-}
-
 /* ---------- 目录树：展开 / 折叠 / 新建的过渡 ---------- */
 .tree {
   position: relative;
@@ -3837,7 +3773,7 @@ body.term-resizing {
 /* 置顶子树与普通目录之间用留白分隔（原来是独立的占位元素） */
 .tree-enter-active,
 .tree-leave-active {
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 220ms var(--ease-mac), transform 220ms var(--ease-mac);
 }
 
 .tree-enter-from,
@@ -3854,7 +3790,7 @@ body.term-resizing {
 }
 
 .tree-move {
-  transition: transform 200ms ease;
+  transition: transform 260ms var(--ease-mac);
 }
 
 /* 标签条容器：TransitionGroup 包裹，承载新建 / 关闭的过渡 */
@@ -3869,7 +3805,7 @@ body.term-resizing {
 
 /* 新建标签：从左滑入 */
 .tab-enter-active {
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 240ms var(--ease-mac), transform 240ms var(--ease-mac);
 }
 
 .tab-enter-from {
@@ -3880,7 +3816,7 @@ body.term-resizing {
 /* 关闭标签：淡出缩小；脱离文档流，其余标签平滑左移 */
 .tab-leave-active {
   position: absolute;
-  transition: opacity 200ms ease, transform 200ms ease;
+  transition: opacity 240ms var(--ease-mac), transform 240ms var(--ease-mac);
 }
 
 .tab-leave-to {
@@ -3889,7 +3825,7 @@ body.term-resizing {
 }
 
 .tab-move {
-  transition: transform 200ms ease;
+  transition: transform 300ms var(--ease-mac);
 }
 
 /* ---------- 工具栏 ⋯ 溢出菜单 ---------- */
@@ -4430,7 +4366,7 @@ body.term-resizing {
 
 /* ---------- 引用 / 提示块（Tier A：> [!TIP] 语法） ---------- */
 
-/* Crepe 自带 blockquote::before 会画 4px 主题色竖条（macOS 皮肤下是蓝的），
+/* Crepe 自带 blockquote::before 会画 4px 主题色竖条（默认 accent 是蓝的），
    这里直接去掉，改由下面的 border-left 着色 */
 .milkdown .ProseMirror blockquote::before {
   content: none !important;
@@ -6221,18 +6157,14 @@ button.sync-host:hover {
 }
 
 .app.no-rail .sidebar-resizer {
-  left: calc(12px + var(--rail-w) + 2px);
+  left: calc(var(--rail-w) - 4px);
 }
 
 .app.no-rail.rail-collapsed .app-body {
   grid-template-columns: minmax(0, 1fr);
 }
 
-:root[data-skin="macos"] .app.no-rail .sidebar-resizer {
-  left: calc(var(--rail-w) - 4px);
-}
-
-:root[data-skin="macos"] .app.no-rail.rail-collapsed .sidebar {
+.app.no-rail.rail-collapsed .sidebar {
   left: 0;
 }
 
@@ -7242,10 +7174,6 @@ button.sync-host:hover {
 }
 
 /* 亮色主题：开启态是太阳（暗色主题保持月亮） */
-:root[data-theme="light"] .as-slider {
-  background: #dfe3e1;
-}
-
 :root[data-theme="light"] .as-slider::before {
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(16, 20, 18, 0.18);
@@ -7309,4 +7237,93 @@ button.sync-host:hover {
   background-size: 12px 12px;
   background-position: center;
   background-repeat: no-repeat;
+}
+
+/* ============================================================
+   交互动效（macOS 手感）
+   - hover / 按压：缓出曲线，长尾减速
+   - 弹层：略带回弹的弹簧曲线
+   ============================================================ */
+
+/* 统一的 hover / 选中过渡：只过渡颜色与 transform，避免布局抖动 */
+.tool-btn,
+.md-tb-item,
+.top-bar-item,
+.tbl-btn,
+.tree-row,
+.accent-item,
+.block-menu-item,
+.ctx-item,
+.tab,
+.sync-pill {
+  transition:
+    background-color var(--dur-hover) var(--ease-mac),
+    color var(--dur-hover) var(--ease-mac),
+    box-shadow var(--dur-hover) var(--ease-mac),
+    border-color var(--dur-hover) var(--ease-mac),
+    transform var(--dur-hover) var(--ease-mac);
+}
+
+/* 按压回弹：工具按钮按下会轻微内缩 */
+.tool-btn:active,
+.md-tb-item:active,
+.top-bar-item:active,
+.tbl-btn:active,
+.sync-btn:active,
+.accent-item:active {
+  transform: scale(0.94);
+  transition-duration: var(--dur-press);
+}
+
+/* 交通灯：轻按回弹 */
+.tl:active {
+  transform: scale(0.9);
+  transition: transform 110ms var(--ease-mac);
+}
+
+/* 弹层：从锚点轻微放大 + 上浮淡入 */
+@keyframes mac-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.accent-menu,
+.sync-menu {
+  animation: mac-pop var(--dur-pop) var(--ease-mac-spring);
+  transform-origin: top right;
+}
+
+.block-menu {
+  animation: mac-pop var(--dur-pop) var(--ease-mac-spring);
+  transform-origin: top left;
+}
+
+.ctx-menu {
+  animation: mac-pop var(--dur-pop) var(--ease-mac-spring);
+  transform-origin: top left;
+}
+
+/* 编辑器本体不画焦点光圈：
+   可编辑区域点击即命中 :focus-visible，会在整个富文本区外面画出一圈大边框 */
+.ProseMirror:focus-visible,
+.cm-editor:focus-visible,
+.cm-content:focus-visible,
+.editor-host textarea:focus-visible {
+  box-shadow: none;
+}
+
+/* 尊重系统「减弱动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

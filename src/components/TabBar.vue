@@ -1,9 +1,38 @@
 <script setup lang="ts">
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { activate, closeTab, newDoc, state } from "../store";
+import { slideTabIndicator } from "../ui/motion";
 import WidthPicker from "./WidthPicker.vue";
 import Icon from "./Icon.vue";
+
+/* ---------- 激活标签指示条：anime.js 弹簧滑动（和样式预览同一套：left / width，900ms spring） ---------- */
+const indicatorEl = ref<HTMLElement | null>(null);
+
+function placeIndicator(withMotion = false) {
+  const tab = trackEl.value?.querySelector<HTMLElement>(".tab.active");
+  const indicator = indicatorEl.value;
+  if (!tab || !indicator) return;
+  // 模块切走（v-show 隐藏）时宽度为 0，等回到笔记区再摆
+  if (tab.offsetWidth <= 0) return;
+  slideTabIndicator(indicator, tab.offsetLeft, tab.offsetWidth, withMotion);
+}
+
+// 切换文档 → 弹簧滑动；新增 / 关闭 / 改名 / 脏标记变化 → 无动画直接对齐
+watch(
+  () => [
+    state.activePath,
+    state.tabs.length,
+    state.tabs.map((t) => `${t.path}\u0001${t.name}\u0001${t.dirty ? 1 : 0}`).join("\u0002"),
+    state.module,
+    state.railCollapsed,
+  ],
+  async (now, prev) => {
+    const activeChanged = !prev || now[0] !== prev[0];
+    await nextTick();
+    requestAnimationFrame(() => placeIndicator(activeChanged && state.module === "notes"));
+  },
+);
 
 /** 中键关闭标签：和浏览器/编辑器一致 */
 function onTabAux(event: MouseEvent, path: string) {
@@ -20,6 +49,7 @@ const thumbX = ref(0);
 const thumbVisible = ref(false);
 let hideTimer = 0;
 let resizeObs: ResizeObserver | null = null;
+let stripObs: ResizeObserver | null = null;
 let hovering = false;
 
 function syncThumb(): boolean {
@@ -121,6 +151,18 @@ onMounted(() => {
     resizeObs.observe(track);
   }
   syncThumb();
+  // 首次摆好指示条（字体 / 布局稳定后再对一次）
+  void nextTick(() => {
+    requestAnimationFrame(() => placeIndicator(false));
+    window.setTimeout(() => placeIndicator(false), 260);
+  });
+  // 标签条尺寸变化（窗口缩放、标签宽度变化）时无动画重新对齐
+  if ("ResizeObserver" in window) {
+    stripObs = new ResizeObserver(() => placeIndicator(false));
+    const strip = track?.querySelector<HTMLElement>(".tab-strip");
+    if (strip) stripObs.observe(strip);
+    stripObs.observe(track);
+  }
 });
 
 onBeforeUnmount(() => {
@@ -133,6 +175,7 @@ onBeforeUnmount(() => {
   bar?.removeEventListener("pointermove", onMove);
   window.clearTimeout(hideTimer);
   resizeObs?.disconnect();
+  stripObs?.disconnect();
 });
 
 /** 双击标签栏空白处：最大化/还原（仅桌面版） */
@@ -162,6 +205,7 @@ function onBarDoubleClick(event: MouseEvent) {
     </button>
 
     <div ref="trackEl" class="tabbar-track">
+      <span ref="indicatorEl" class="tab-indicator" aria-hidden="true" />
       <TransitionGroup name="tab" tag="div" class="tab-strip">
       <div
         v-for="tab in state.tabs"

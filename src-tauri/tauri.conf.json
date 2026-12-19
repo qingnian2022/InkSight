@@ -19,7 +19,7 @@
         "minHeight": 600,
         "center": true,
         "decorations": false,
-        "backgroundColor": "#f4f5f5",
+        "transparent": true,
         "dragDropEnabled": false,
         "devtools": false
       }

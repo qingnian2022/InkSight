@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { hideToast, toastState } from "../ui/toast";
+import { toastEnter, toastLeave } from "../ui/motion";
 </script>
 
 <template>
-  <Transition name="toast">
+  <Transition :css="false" @enter="toastEnter" @leave="toastLeave">
     <div
       v-if="toastState.open"
       :key="toastState.seq"

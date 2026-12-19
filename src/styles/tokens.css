@@ -1,75 +1,99 @@
-/* 设计 token
-   浅色的所有中性色都从主色 --accent 调出（color-mix），
-   换主色时整套 chrome 会自动跟着变，这就是「有设计感」的来源。
+/* 设计 token（Arke 亚克力半透明主题 · Acrylic）
+   - 调色板与材质取自 Koimsurai/Arke（crates/ui/src/theme.rs）：
+     浅色 ground #f3f3f3 / surface #fbfbfb / overlay #fff / ink #1b1b1b / signal 橙 #c2410c
+     深色 ground #101012 / surface #18191b / overlay #222326 / ink #cdd0d5 / signal 橙 #fb923c
+   - Acrylic 层不透明度 = mica + (1 − mica) × cover（frame cover 0.2 / paper cover 0.42）：
+     浅色框架 0.48、纸面 0.83；深色框架 0.60、纸面 0.68（纸上叠 near-white / #1e1f22 底色）
+   - 背后是 OS 亚克力（Tauri 窗口）或浏览器里的 --wallpaper 兜底壁纸；
+     所有容器无间隔贴合，只靠 1px 玻璃细线分区。
+   - 原有变量名全部保留，app.css 里旧规则自动跟着换色。 */
 
-   两条规则：
-   1. 只有主色是变量，其余中性层一律由它派生 —— 换主题色时不需要逐项写覆盖，
-      深色下的选中行、hover 面、代码关键字也不会漏掉（旧版正是漏了 --row-active）。
-   2. 发丝线从文字色取，不从主色调 —— 紫 / 蓝 / 粉主题下边框不该跟着染色，
-      chrome 保持安静，颜色留给主按钮和选中态。 */
 :root {
-  --font-ui: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC",
-    "Noto Sans CJK SC", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", "Source Han Sans SC", system-ui, sans-serif;
   --font-read: var(--font-ui);
   --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "SF Mono", "Courier New", monospace;
 
-  /* ---------- 主色（默认石墨） ---------- */
-  --accent: #4a5050;
-  --accent-hover: #3b4040;
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, #ffffff);
-  /* 主色当文字/图标色时用这一档：比填充色深一点，压在 6% 主色底上仍有 4.5:1 */
-  --accent-ink: color-mix(in srgb, var(--accent) 86%, #000000);
-  /* 实心主色 / 实心语义色上的文字：浅色主题白字，深色主题翻转成墨色 */
+  /* ---------- 主色：Arke signal 橙 ---------- */
+  --accent: #c2410c;
+  --accent-hover: #a8370a;
+  --accent-2: #fb923c;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-ink: #c2410c;
   --on-solid: #ffffff;
 
-  /* ---------- 层次：画布（最浅的品牌 tint）→ chrome → 正文 ---------- */
-  --canvas: color-mix(in srgb, var(--accent) 5%, #ffffff);
-  --surface: #ffffff;
-  --surface-sunken: color-mix(in srgb, var(--accent) 10%, #ffffff);
-  --surface-hover: color-mix(in srgb, var(--accent) 7%, transparent);
-  --surface-active: color-mix(in srgb, var(--accent) 13%, #ffffff);
-  --row-active: color-mix(in srgb, var(--accent) 6%, #ffffff);
+  /* ---------- 玻璃材质（亚克力） ---------- */
+  --glass-blur: 30px;
+  --glass-sat: 118%;
+  --glass-shadow: 0 18px 42px -22px rgba(20, 20, 20, 0.18), 0 2px 8px rgba(20, 20, 20, 0.05);
+  --glass-shadow-sm: 0 8px 22px -16px rgba(20, 20, 20, 0.15), 0 1px 2px rgba(20, 20, 20, 0.04);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.2);
+  --glass-border: rgba(255, 255, 255, 0.55);
 
-  /* ---------- 文字三档 ---------- */
-  --text-primary: #1d2120;
-  --text-secondary: #4b5250;
-  --text-tertiary: #5f6664;
+  /* ---------- 层次：画布 → 框架玻璃 → 纸面 → 浮层 ---------- */
+  --canvas: #f3f3f3;
+  /* 纸面（主编辑区）：Arke surface 近白，0.9 不透明度让壁纸只透一点点 */
+  --surface: rgba(244, 244, 245, 0.9);
+  --surface-solid: #fbfbfb;
+  /* 框架玻璃（标题栏 / 活动栏 / 侧栏 / 状态栏）：更透，壁纸的暖桃 → 冷紫从后面透上来 */
+  --surface-sunken: rgba(243, 242, 242, 0.5);
+  --surface-hover: rgba(20, 20, 20, 0.045);
+  --surface-active: rgba(20, 20, 20, 0.08);
+  --row-active: color-mix(in srgb, var(--accent) 12%, transparent);
+  /* 浮层（菜单 / 弹窗 / 提示）：近不透明的纸，避免正文透上来干扰阅读 */
+  --overlay-bg: rgba(252, 252, 253, 0.94);
 
-  /* ---------- 发丝线（从文字色取，6~12% 之间） ---------- */
-  --border: color-mix(in srgb, var(--text-primary) 6%, transparent);
-  --border-strong: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  /* 笔记内需要底色的块（表格 / 引用 / 提示 / 代码）：极淡 signal 橙洗色毛玻璃 */
+  --tint-glass: color-mix(in srgb, var(--accent) 2.5%, rgba(255, 255, 255, 0.42));
+  --tint-glass-strong: color-mix(in srgb, var(--accent) 4%, rgba(255, 255, 255, 0.36));
+  --tint-line: color-mix(in srgb, var(--accent) 9%, rgba(20, 20, 20, 0.045));
 
-  --focus: color-mix(in srgb, var(--accent) 40%, transparent);
+  /* 浏览器 / 亚克力不可用时的兜底壁纸：淡桃橙 → 淡蓝紫（Arke 宣传图桌面） */
+  --wallpaper:
+    radial-gradient(58% 68% at 8% 4%, rgba(255, 214, 176, 0.85) 0%, rgba(255, 214, 176, 0) 62%),
+    radial-gradient(55% 62% at 42% 100%, rgba(240, 208, 208, 0.65) 0%, rgba(240, 208, 208, 0) 64%),
+    radial-gradient(74% 84% at 100% 98%, rgba(150, 166, 206, 0.95) 0%, rgba(150, 166, 206, 0) 68%),
+    linear-gradient(128deg, #fbd2b0 0%, #f6cfc0 34%, #ebcdd4 56%, #c2c3de 80%, #9fadce 100%);
 
-  /* ---------- 语义色 ---------- */
-  --success: #2f6b42;
-  --warning: #8a5a0f;
-  --danger: #a83a2e;
-  --danger-hover: #933026;
-  --success-soft: color-mix(in srgb, var(--success) 12%, #ffffff);
+  /* ---------- 文字三档：ink #1b1b1b，muted 78% / subtle 63% ---------- */
+  --text-primary: #1b1b1b;
+  --text-secondary: #4c4c4c;
+  --text-tertiary: #6e6e6e;
+
+  /* ---------- 玻璃细线：line 10% / line-strong 22% ---------- */
+  --border: rgba(20, 20, 20, 0.1);
+  --border-strong: rgba(20, 20, 20, 0.22);
+
+  --focus: color-mix(in srgb, var(--accent) 45%, transparent);
+
+  /* ---------- 语义色：Arke danger #c4314b / synced #107c10 ---------- */
+  --success: #107c10;
+  --warning: #a85a00;
+  --danger: #c4314b;
+  --danger-hover: #d53c57;
+  --success-soft: color-mix(in srgb, var(--success) 10%, #ffffff);
   --danger-soft: color-mix(in srgb, var(--danger) 10%, #ffffff);
 
-  --code-bg: color-mix(in srgb, var(--accent) 7%, #ffffff);
-  --code-border: color-mix(in srgb, var(--accent) 13%, #ffffff);
+  --code-bg: rgba(20, 20, 20, 0.055);
+  --code-border: rgba(20, 20, 20, 0.08);
 
-  /* 代码块语法配色：石墨主 + 赭石 / 砖红点缀（代码是界面里唯一的彩色，刻意的） */
-  --syn-keyword: var(--accent);
-  --syn-string: #8a5a0f;
+  /* 行内代码 / 代码块语义配色 */
+  --syn-keyword: #b0460c;
+  --syn-string: #8a5a00;
   --syn-number: #a83a2e;
-  --syn-comment: #6a6f6d;
-  --syn-function: #2f5c8a;
-  --syn-type: #4a5b8c;
-  --syn-punct: #5d6260;
+  --syn-comment: #858585;
+  --syn-function: #2b62a8;
+  --syn-type: #0f8086;
+  --syn-punct: #454545;
 
-  /* 代码块卡片 + 块内语法配色：对齐 markview-vue 的 CodeBlock（浅色 github-light 取值）。
-     仅代码块使用，不影响全局的 --syn-* 色板。 */
-  --mv-code-header-bg: #f0f0f2;
-  --mv-code-body-bg: rgba(17, 17, 51, 0.02);
-  --mv-code-border: #e5e5e5;
+  /* 代码块卡片 + 块内语法配色（浅色 github-light 取值，底色改由 --tint-glass 提供） */
+  --mv-code-header-bg: rgba(20, 20, 20, 0.035);
+  --mv-code-body-bg: transparent;
+  --mv-code-border: rgba(20, 20, 20, 0.1);
   --mv-code-label: #404040;
   --mv-code-muted: #737373;
-  --mv-code-spotlight: #f5f5f5;
-  --mv-code-text: #171717;
+  --mv-code-spotlight: rgba(20, 20, 20, 0.045);
+  --mv-code-text: #1b1b1b;
   --mv-code-scrollbar: rgba(0, 0, 0, 0.15);
   --mv-code-scrollbar-hover: rgba(0, 0, 0, 0.25);
   --mv-code-syn-keyword: #d73a49;
@@ -83,10 +107,7 @@
   --mv-code-syn-tag: #22863a;
   --mv-code-syn-punct: #24292e;
 
-  /* ---------- 终端 ANSI 16 色 ----------
-     刻意不从 --accent 派生：语法色属于语义，换紫色主题时 ANSI 的 cyan 不该跟着变紫。
-     旧版把 cyan 直接指向主色，导致 PowerShell 的字符串着色、git 的分支名和正文同色；
-     magenta 又和 blue 压在同一支钢蓝上，八个槽位实际只有五个能认出来。 */
+  /* ---------- 终端 ANSI 16 色 ---------- */
   --term-black: #1d2120;
   --term-red: #b0392c;
   --term-green: #2f7a4a;
@@ -104,25 +125,32 @@
   --term-bright-cyan: #388a83;
   --term-bright-white: #1d2120;
 
-  /* 自绘标题栏：石墨色带，是整个主题的识别点 */
-  --titlebar-bg: var(--accent);
-  --titlebar-fg: #f1f4f3;
-  --titlebar-btn-hover: rgba(255, 255, 255, 0.16);
-  --titlebar-btn-active: rgba(255, 255, 255, 0.26);
-  --titlebar-close-hover: #e5484d;
+  /* 自绘标题栏：与框架玻璃同一块材质 */
+  --titlebar-bg: rgba(243, 242, 242, 0.5);
+  --titlebar-fg: #1b1b1b;
+  --titlebar-btn-hover: rgba(20, 20, 20, 0.06);
+  --titlebar-btn-active: rgba(20, 20, 20, 0.1);
+  --titlebar-close-hover: #c4314b;
 
   --r-xs: 4px;
   --r-sm: 6px;
-  --r-md: 9px;
-  --r-lg: 14px;
-  --r-xl: 18px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
 
-  --shadow-card: 0 1px 2px rgba(24, 28, 27, 0.05), 0 1px 1px rgba(24, 28, 27, 0.03);
-  --shadow-chip: 0 1px 2px rgba(24, 28, 27, 0.08);
-  --shadow-overlay: 0 2px 6px rgba(24, 28, 27, 0.06), 0 20px 48px -12px rgba(24, 28, 27, 0.22);
+  --shadow-card: 0 0 0 0.5px rgba(20, 20, 20, 0.05), 0 1px 2px rgba(20, 20, 20, 0.05);
+  --shadow-chip: 0 0 0 0.5px rgba(20, 20, 20, 0.08), 0 1px 2px rgba(20, 20, 20, 0.04);
+  --shadow-overlay:
+    0 0 0 0.5px rgba(20, 20, 20, 0.1), 0 12px 36px rgba(20, 20, 20, 0.2);
+
+  /* ---------- 动效 ---------- */
+  --ease-mac: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-mac-spring: cubic-bezier(0.34, 1.12, 0.64, 1);
+  --dur-hover: 200ms;
+  --dur-press: 120ms;
+  --dur-pop: 260ms;
 
   --rail-w: 232px;
-  /* 活动栏：常驻图标列，不参与折叠（Ctrl+\ 只收侧栏） */
   --act-w: 44px;
   --titlebar-h: 38px;
   --tabbar-h: 46px;
@@ -134,81 +162,96 @@
 }
 
 /* ============================================================
-   主题色（浅色）
-   只换主色两个值，画布 / 悬停面 / 选中行 / 焦点环 / 代码关键字
-   全部由 color-mix 自动派生。
+   主题色（浅色）：默认（无 data-accent / graphite）就是 Arke 橙
    ============================================================ */
 :root[data-accent="purple"] {
-  --accent: #7466cc;
-  --accent-hover: #6355b5;
+  --accent: #6d5df2;
+  --accent-hover: #5a49de;
+  --accent-ink: #5a49de;
 }
 
 :root[data-accent="blue"] {
-  --accent: #4d71bb;
-  --accent-hover: #405fa3;
+  --accent: #2f7bff;
+  --accent-hover: #1c5fd8;
+  --accent-ink: #1c5fd8;
 }
 
 :root[data-accent="pink"] {
-  --accent: #a95a80;
-  --accent-hover: #944d6f;
+  --accent: #e0558b;
+  --accent-hover: #cc3f76;
+  --accent-ink: #cc3f76;
 }
 
 /* ============================================================
    深色主题
-   底部是固定中性黑，主色需要更亮；实心块上的文字翻转成墨色。
    ============================================================ */
 :root[data-theme="dark"] {
-  --accent: #84cdbd;
-  --accent-hover: #a0dbcd;
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-  /* 深色下主色本身已经够亮，做文字色直接用 */
-  --accent-ink: var(--accent);
-  --on-solid: #0c1512;
+  color-scheme: dark;
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --accent-2: #fdba74;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-ink: #fb923c;
+  --focus: color-mix(in srgb, var(--accent) 50%, transparent);
 
-  --canvas: #0f1614;
-  --surface: #151d1a;
-  --surface-sunken: #121917;
-  --surface-hover: color-mix(in srgb, var(--accent) 8%, transparent);
-  --surface-active: color-mix(in srgb, var(--accent) 12%, #151d1a);
-  --row-active: color-mix(in srgb, var(--accent) 9%, #151d1a);
+  --glass-shadow: 0 24px 60px -22px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.32);
+  --glass-shadow-sm: 0 12px 30px -16px rgba(0, 0, 0, 0.58), 0 1px 4px rgba(0, 0, 0, 0.28);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 0.5px rgba(255, 255, 255, 0.03);
+  --glass-border: rgba(205, 208, 213, 0.12);
 
-  /* 深底上纯白级别的字会起光晕，压暗一档：11.2 / 6.8 / 4.9 : 1 */
-  --text-primary: #d2d9d5;
-  --text-secondary: #9aa6a0;
-  --text-tertiary: #87928c;
+  --canvas: #101012;
+  --surface: rgba(28, 29, 32, 0.88);
+  --surface-solid: #18191b;
+  --surface-sunken: rgba(26, 27, 30, 0.6);
+  --surface-hover: rgba(205, 208, 213, 0.045);
+  --surface-active: rgba(205, 208, 213, 0.08);
+  --row-active: color-mix(in srgb, var(--accent) 10%, transparent);
+  --overlay-bg: rgba(34, 35, 38, 0.94);
 
-  /* 主字色变暗后按同比例混出的边框会跟着淡，补偿 2 个点 */
-  --border: color-mix(in srgb, var(--text-primary) 12%, transparent);
-  --border-strong: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  --tint-glass: color-mix(in srgb, var(--accent) 1%, rgba(205, 208, 213, 0.03));
+  --tint-glass-strong: color-mix(in srgb, var(--accent) 1.5%, rgba(205, 208, 213, 0.026));
+  --tint-line: color-mix(in srgb, var(--accent) 4.5%, rgba(205, 208, 213, 0.05));
 
-  --focus: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* 深色兜底壁纸：暗蓝青 → 近黑 */
+  --wallpaper:
+    radial-gradient(58% 68% at 8% 4%, rgba(40, 74, 128, 0.75) 0%, rgba(40, 74, 128, 0) 64%),
+    radial-gradient(52% 60% at 96% 6%, rgba(34, 100, 114, 0.55) 0%, rgba(34, 100, 114, 0) 64%),
+    radial-gradient(60% 70% at 92% 100%, rgba(88, 62, 124, 0.35) 0%, rgba(88, 62, 124, 0) 66%),
+    linear-gradient(140deg, #131c2a 0%, #101720 48%, #111116 100%);
 
-  --success: #7dbd92;
-  --warning: #d3a355;
-  --danger: #e08a7c;
-  --danger-hover: #eaa093;
+  --border: rgba(205, 208, 213, 0.08);
+  --border-strong: rgba(205, 208, 213, 0.16);
+
+  --text-primary: #cdd0d5;
+  --text-secondary: #a3a6ac;
+  --text-tertiary: #7f8288;
+
+  --success: #6ccb5f;
+  --warning: #f2c661;
+  --danger: #f07a8c;
+  --danger-hover: #f58fa0;
   --success-soft: color-mix(in srgb, var(--success) 16%, #151d1a);
   --danger-soft: color-mix(in srgb, var(--danger) 16%, #151d1a);
 
-  --code-bg: color-mix(in srgb, var(--text-primary) 6%, #151d1a);
-  --code-border: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --code-bg: rgba(0, 0, 0, 0.3);
+  --code-border: rgba(205, 208, 213, 0.08);
 
-  --syn-keyword: var(--accent);
-  --syn-string: #d3a355;
-  --syn-number: #e08a7c;
-  --syn-comment: #8b968f;
-  --syn-function: #93b8dc;
-  --syn-type: #adb8da;
-  --syn-punct: #9aa79f;
+  --syn-keyword: #e8a06a;
+  --syn-string: #b8c98a;
+  --syn-number: #f07a8c;
+  --syn-comment: #85888e;
+  --syn-function: #8fb8f0;
+  --syn-type: #6fd0c8;
+  --syn-punct: #c2c5ca;
 
-  /* 代码块卡片 + 块内语法配色：对齐 markview-vue 的 CodeBlock（深色 github-dark 取值） */
-  --mv-code-header-bg: #2c2c2e;
-  --mv-code-body-bg: #1c1c1e;
-  --mv-code-border: #3a3a3c;
+  /* 代码块卡片 + 块内语法配色（深色 github-dark 取值） */
+  --mv-code-header-bg: rgba(205, 208, 213, 0.035);
+  --mv-code-body-bg: transparent;
+  --mv-code-border: rgba(205, 208, 213, 0.08);
   --mv-code-label: #a3a3a3;
   --mv-code-muted: #737373;
-  --mv-code-spotlight: #3a3a3c;
-  --mv-code-text: #e5e5e5;
+  --mv-code-spotlight: rgba(205, 208, 213, 0.06);
+  --mv-code-text: #cdd0d5;
   --mv-code-scrollbar: rgba(255, 255, 255, 0.2);
   --mv-code-scrollbar-hover: rgba(255, 255, 255, 0.3);
   --mv-code-syn-keyword: #f97583;
@@ -222,8 +265,7 @@
   --mv-code-syn-tag: #85e89d;
   --mv-code-syn-punct: #e1e4e8;
 
-  /* 终端 ANSI 16 色（深色）：底是固定中性黑，black 必须提亮，
-     否则 git diff 里的暗色标记、PowerShell 的 DarkGray 参数等于隐形 */
+  /* 终端 ANSI 16 色（深色）：底是固定中性黑，black 必须提亮 */
   --term-black: #3b4441;
   --term-red: #e08a7c;
   --term-green: #7dbd92;
@@ -241,45 +283,33 @@
   --term-bright-cyan: #8ad4c6;
   --term-bright-white: #e7ece9;
 
-  /* 深色下标题栏用墨绿黑，比正文更深一档 */
-  --titlebar-bg: #0b1210;
-  --titlebar-fg: #ecefed;
-  --titlebar-btn-hover: color-mix(in srgb, var(--accent) 14%, transparent);
-  --titlebar-btn-active: color-mix(in srgb, var(--accent) 22%, transparent);
-  --titlebar-close-hover: #e5484d;
+  --titlebar-bg: rgba(26, 27, 30, 0.6);
+  --titlebar-fg: #cdd0d5;
+  --titlebar-btn-hover: rgba(205, 208, 213, 0.07);
+  --titlebar-btn-active: rgba(205, 208, 213, 0.12);
+  --titlebar-close-hover: #c4314b;
 
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --shadow-chip: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-overlay: 0 2px 4px rgba(0, 0, 0, 0.4), 0 20px 48px -12px rgba(0, 0, 0, 0.65);
+  --shadow-card: 0 0 0 0.5px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-overlay: 0 0 0 0.5px rgba(0, 0, 0, 0.4), 0 12px 36px rgba(0, 0, 0, 0.5);
 }
 
 /* ============================================================
    主题色（深色）
-   深色底是固定中性黑，强调色需要更亮；其余派生值全部自动跟随，
-   不再逐项硬编码（旧版因此漏掉了选中行、代码关键字等）。
    ============================================================ */
 :root[data-theme="dark"][data-accent="purple"] {
-  --accent: #b3a2f2;
-  --accent-hover: #c7b9f6;
+  --accent: #9a8cff;
+  --accent-hover: #b3a7ff;
+  --accent-ink: #b3a7ff;
 }
 
 :root[data-theme="dark"][data-accent="blue"] {
-  --accent: #8fb4ea;
-  --accent-hover: #a9c6f2;
+  --accent: #4f93ff;
+  --accent-hover: #78adff;
+  --accent-ink: #78adff;
 }
 
 :root[data-theme="dark"][data-accent="pink"] {
-  --accent: #e8a2c2;
-  --accent-hover: #f0b6d1;
-}
-
-/* ============================================================
-   macOS 皮肤不在本次优化范围内
-   本次新引入的三个 token 在这里冻结回旧行为，
-   skin-macos.css 一行未改，视觉与改动前完全一致。
-   ============================================================ */
-:root[data-skin="macos"] {
-  --accent-ink: var(--accent);
-  --on-solid: #ffffff;
-  --danger-hover: #c33f3a;
+  --accent: #ff7fae;
+  --accent-hover: #ff9bc0;
+  --accent-ink: #ff9bc0;
 }
