@@ -19,6 +19,7 @@ import { toggleList } from "../editor/list-commands";
 import { attachToolbarTips } from "../editor/toolbar-tips";
 import { NodeSelection, TextSelection } from "@milkdown/kit/prose/state";
 import { attachOverlayScrollbar } from "../editor/overlay-scrollbar";
+import { attachMacCaret } from "../editor/macCaret";
 import { noNestedQuote } from "../editor/quote-normalize";
 import { listNormalizePlugin } from "../editor/list-normalize";
 import { buildColorTopBarItems, closeColorPalette } from "../editor/color-commands";
@@ -117,6 +118,7 @@ let detachKeyGuard: (() => void) | null = null;
 let detachTableBreak: (() => void) | null = null;
 let detachQuoteCopy: (() => void) | null = null;
 let detachScrollbar: (() => void) | null = null;
+let detachCaret: (() => void) | null = null;
 let detachTips: (() => void) | null = null;
 
 /**
@@ -310,6 +312,8 @@ async function teardown() {
   detachQuoteCopy = null;
   detachScrollbar?.();
   detachScrollbar = null;
+  detachCaret?.();
+  detachCaret = null;
   detachTips?.();
   detachTips = null;
   if (!crepe) return;
@@ -716,6 +720,10 @@ async function mount() {
     setPmView(view);
     setPmCtx(ctx);
 
+    // 自绘 macOS 风格光标（Crepe 自带虚拟光标已在 CSS 中隐藏）
+    detachCaret?.();
+    detachCaret = attachMacCaret(view);
+
     // 行内勾选：点中 ☐/☑ 字符即切换
     view.dom.addEventListener("mousedown", (event) => onCheckClick(view, event), true);
 
@@ -781,6 +789,9 @@ async function mount() {
       gap: 2,
     });
   }
+
+  // 通知浮层（表格工具条等）：新文档编辑器已挂载完成，可以解除「切换中」抑制
+  window.dispatchEvent(new CustomEvent("md-rust:editor-ready"));
 }
 
 onMounted(mount);

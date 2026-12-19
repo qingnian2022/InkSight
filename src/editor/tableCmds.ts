@@ -172,18 +172,27 @@ export function runTableCmd(name: TableCmd): boolean {
  * 第一行单元格一一对应。milkdown 表格 DOM 没有 thead，所有 tr 都在
  * tbody 里，表头行只是用 th 单元格，不能靠 thead/tbody 区分。
  */
-export function insertAtBoundary(direction: "col" | "row", index: number): boolean {
+export function insertAtBoundary(
+  direction: "col" | "row",
+  index: number,
+  blockEl?: HTMLElement | null,
+): boolean {
   const ctx = getPmCtx();
   if (!ctx) return false;
   const view = ctx.get(editorViewCtx);
   if (!view) return false;
-  const block = view.dom.querySelector(".milkdown-table-block");
+  const block = blockEl?.isConnected
+    ? blockEl
+    : view.dom.querySelector<HTMLElement>(".milkdown-table-block");
   if (!block) return false;
+  // Crepe 的 .table-wrapper 里还有一张拖拽预览用的空表，真正的表带 .children
+  const table = block.querySelector<HTMLTableElement>("table.children") ?? block.querySelector("table");
+  if (!table) return false;
 
   const commands = ctx.get(commandsCtx);
 
   if (direction === "col") {
-    const firstRow = block.querySelector("tr");
+    const firstRow = table.querySelector("tr");
     const width = firstRow ? firstRow.children.length : 0;
     if (!width) return false;
     // selectColCommand 返回值恒为 false（内部 Boolean(dispatch(...))），不能短路
@@ -195,7 +204,7 @@ export function insertAtBoundary(direction: "col" | "row", index: number): boole
     return commands.call(addColAfterCommand.key);
   }
 
-  const allRows = block.querySelectorAll("tr");
+  const allRows = table.querySelectorAll("tr");
   const height = allRows.length;
   if (!height) return false;
   const target = Math.max(1, Math.min(index, height - 1));

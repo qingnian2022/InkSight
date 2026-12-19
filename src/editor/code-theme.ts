@@ -63,15 +63,15 @@ export const codeTheme = [
       lineHeight: "1.625",
       tabSize: "4",
     },
-    // markview 的代码正文：上下 16px、左右 20px 内边距
-    ".cm-content": { padding: "16px 20px", caretColor: "var(--accent)" },
+    // CodeMirror 自己用 .cm-cursor 画光标，隐藏原生细 caret，避免双光标
+    ".cm-content": { padding: "16px 20px", caretColor: "transparent" },
     ".cm-line": { padding: "0" },
     // 行号不显示（markview 示例页的代码块没有行号）
     ".cm-gutters": { display: "none" },
     ".cm-activeLine": { backgroundColor: "transparent" },
     ".cm-cursor": {
       borderLeftColor: "var(--accent)",
-      borderLeftWidth: "1.5px",
+      borderLeftWidth: "var(--caret-width, 3px)",
     },
     ".cm-selectionBackground, ::selection": {
       backgroundColor: "var(--accent-soft) !important",

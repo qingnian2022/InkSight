@@ -107,47 +107,27 @@ function runEntrance() {
   }
 }
 
-function editorContentEl(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(
-    ".rich-editor .milkdown .ProseMirror, .editor-host .cm-content",
-  );
-}
 
-let docLeaveAnim: ReturnType<typeof animate> | null = null;
 let docEnterTimer = 0;
 
+/** 文档切换开始 / 新文档入场 / 新编辑器挂载完成：表格交互层等浮层据此立即收起，避免切换过程中遗留悬浮菜单 */
+export const DOC_SWITCH_EVENT = "md-rust:doc-switch";
+export const DOC_ENTERED_EVENT = "md-rust:doc-entered";
+export const EDITOR_READY_EVENT = "md-rust:editor-ready";
+
 /**
- * 切换文档前：旧文档快速淡出并上移（160ms · inQuad，与样式预览一致）。
- * 在 store.activate / closeTab 真正换 activePath 之前 await，保证「先淡出旧内容、再换新内容」。
+ * 切换文档前：只同步通知浮层（表格工具条等）立刻收起。
+ * 这里不再 animate 并 await 旧正文淡出：那会让每次切换都白等 160ms 才换内容，
+ * 连点标签时还会有排队感；旧 DOM 会在新文档挂载时直接销毁，过渡交给新正文的快速入场。
  */
 export function playDocLeave(): Promise<void> {
-  const host = editorContentEl();
-  if (!host || reducedMotion() || host.offsetParent === null) return Promise.resolve();
-  docLeaveAnim?.cancel?.();
-  utils.set(host, { opacity: 1, y: 0 });
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    // 注意：anime v5 在动画初始化阶段会立即触发一次 onCancel，
-    // 所以这里不能把 onCancel 当作结束信号，只认 onComplete + 超时兜底。
-    docLeaveAnim = animate(host, {
-      opacity: [1, 0],
-      y: [0, -10],
-      duration: 160,
-      ease: "inQuad",
-      onComplete: finish,
-    });
-    // 兜底：动画被打断/异常时也不让切换卡住
-    window.setTimeout(finish, 280);
-  });
+  window.dispatchEvent(new CustomEvent(DOC_SWITCH_EVENT));
+  return Promise.resolve();
 }
 
 /**
- * 切换文档后：新正文子块交错上浮（620ms · stagger 48ms · outExpo，与样式预览一致）。
+ * 切换文档后：新正文子块快速错峰上浮（260ms · 前 6 块 stagger 16ms，其余统一 96ms 延迟）。
+ * 之前 620ms + 48ms 错峰会让长文档后半部分要等近 1 秒才可见，切换显得拖沓。
  *
  * 这里刻意用「给 .rich-editor-body 挂 doc-entering 类 + CSS 动画（见 acrylic.css）」而不是
  * 直接给 .ProseMirror 的子块写内联样式：新编辑器是异步挂载的，ProseMirror 还会把顶层
@@ -155,6 +135,8 @@ export function playDocLeave(): Promise<void> {
  * ProseMirror 自身的 DOM 观察互相触发。
  */
 export function playDocEnter() {
+  // 新文档开始入场：通知浮层继续保持隐藏（抑制状态等新编辑器真正挂载完成、发出 editor-ready 后解除）
+  window.dispatchEvent(new CustomEvent(DOC_ENTERED_EVENT));
   const body = document.querySelector<HTMLElement>(".rich-editor .rich-editor-body");
   if (!body) return;
   window.clearTimeout(docEnterTimer);
@@ -162,7 +144,7 @@ export function playDocEnter() {
   // 强制回流，保证重复切换时动画能重新开始
   void body.offsetWidth;
   body.classList.add("doc-entering");
-  docEnterTimer = window.setTimeout(() => body.classList.remove("doc-entering"), 1600);
+  docEnterTimer = window.setTimeout(() => body.classList.remove("doc-entering"), 520);
 }
 
 let indicatorAnim: ReturnType<typeof animate> | null = null;
@@ -254,32 +236,75 @@ export function popIn(el: Element | null) {
   });
 }
 
+type ViewTransitionLike = {
+  finished: Promise<void>;
+  ready?: Promise<void>;
+  updateCallbackDone?: Promise<void>;
+  skipTransition?: () => void;
+};
+type DocWithViewTransition = Document & {
+  startViewTransition?: (callback: () => void) => ViewTransitionLike;
+};
+
+let veilToken = 0;
 let veiling = false;
 
 /**
- * 主题切换柔光遮罩：先亮起一层柔光盖住界面，换色完成后淡出，
- * 避免半透明玻璃层直接跳色。
+ * 深浅色切换过渡。
+ *
+ * 优先用 View Transitions API：旧界面整页快照与新界面直接交叉淡入淡出（220ms），
+ * 不会出现「先盖一层整屏纯色再揭开」那种闪屏感，也不会在换色瞬间跳色。
+ * 不支持的内核才退回柔光遮罩，且遮罩颜色固定为切换前的画布色，避免揭幕时整屏突然换色。
  */
 export function veilSwitch(apply: () => void) {
-  if (reducedMotion() || veiling) {
+  if (reducedMotion()) {
+    apply();
+    return;
+  }
+  const doc = document as DocWithViewTransition;
+  const token = ++veilToken;
+
+  if (typeof doc.startViewTransition === "function") {
+    veiling = true;
+    try {
+      const transition = doc.startViewTransition(() => {
+        apply();
+      });
+      const done = () => {
+        if (veilToken === token) veiling = false;
+      };
+      transition.finished.then(done, done);
+      // 兜底：过渡被浏览器跳过/异常时也解除状态
+      window.setTimeout(done, 900);
+      return;
+    } catch {
+      if (veilToken === token) veiling = false;
+      apply();
+      return;
+    }
+  }
+
+  if (veiling) {
     apply();
     return;
   }
   veiling = true;
   const veil = document.createElement("div");
   veil.className = "theme-veil";
+  const oldCanvas = getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim();
+  if (oldCanvas) veil.style.background = oldCanvas;
   document.body.appendChild(veil);
   animate(veil, {
     opacity: [0, 1],
-    duration: 170,
+    duration: 150,
     ease: "out(2)",
     onComplete: () => {
       apply();
       animate(veil, {
         opacity: [1, 0],
-        duration: 320,
+        duration: 260,
         ease: "out(3)",
-        delay: 40,
+        delay: 20,
         onComplete: () => {
           veil.remove();
           veiling = false;

@@ -433,8 +433,9 @@ export async function openDoc(node: FsNode) {
 
 export async function activate(path: string) {
   if (state.activePath === path) return;
-  await flush();
-  // 先让旧文档淡出上移（anime.js，160ms），再换 activePath；新正文的入场由 App.vue 里的 watcher 触发
+  // 静默写盘放后台：不阻塞切换（写的是切换前的那个 tab，内容已快照在 tab 上）
+  void flush();
+  // 通知浮层（表格工具条等）立刻收起，随后立即换 activePath；新正文的入场由 App.vue 里的 watcher 触发
   await playDocLeave();
   state.activePath = path;
   state.readonly = state.editorMode === "source";
@@ -450,10 +451,11 @@ export async function closeTab(path: string) {
   const index = state.tabs.findIndex((t) => t.path === path);
   if (index < 0) return;
   if (state.activePath === path) {
-    await flush();
+    // 同 activate：写盘后台进行，不拖慢关闭/切换
+    void flush();
   }
   const wasActive = state.activePath === path;
-  // 关掉的是当前文档且还有下一份要展示：同样先淡出旧正文再切
+  // 关掉的是当前文档且还有下一份要展示：只通知浮层收起，立即切到下一份
   if (wasActive && state.tabs.length > 1) await playDocLeave();
   state.tabs.splice(index, 1);
   if (wasActive) {

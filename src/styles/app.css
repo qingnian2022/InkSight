@@ -469,7 +469,7 @@ body.term-resizing {
 
 /* 终端自己的滚动条：细、低对比，别把 xterm 的默认宽条露出来 */
 .term-pane .xterm-viewport::-webkit-scrollbar {
-  width: 10px;
+  width: 8px;
 }
 
 .term-pane .xterm-viewport::-webkit-scrollbar-track {
@@ -478,9 +478,9 @@ body.term-resizing {
 
 .term-pane .xterm-viewport::-webkit-scrollbar-thumb {
   background-color: var(--border-strong);
-  background-clip: padding-box;
-  border: 3px solid transparent;
-  border-radius: 6px;
+  background-clip: border-box;
+  border: none;
+  border-radius: 999px;
 }
 
 .term-pane .xterm-viewport::-webkit-scrollbar-thumb:hover {
@@ -1411,7 +1411,7 @@ body.term-resizing {
 
 .editor-host .cm-cursor,
 .editor-host .cm-dropCursor {
-  border-left: 1.5px solid var(--accent);
+  border-left: var(--caret-width, 3px) solid var(--accent);
 }
 
 .editor-host .cm-selectionBackground,
@@ -1788,10 +1788,10 @@ body.term-resizing {
   flex: none;
 }
 
-/* ---------- 滚动条：细滚动条 ---------- */
+/* ---------- 滚动条：统一 8px 宽，滑块贴边铺满 ---------- */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -1799,16 +1799,16 @@ body.term-resizing {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.2);
-  border: 2px solid transparent;
-  background-clip: content-box;
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  border: none;
+  border-radius: 999px;
+  background-clip: border-box;
 }
 
 :root[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+  border: none;
+  background-clip: border-box;
 }
 
 ::-webkit-scrollbar-corner {
@@ -2144,15 +2144,78 @@ body.term-resizing {
   padding: 44px 28px 72vh;
   min-height: 60vh;
   color: var(--text-primary);
-  caret-color: var(--accent);
+  /* 光标由 Crepe 的虚拟光标条绘制：隐藏原生细 caret，避免出现一粗一细两个光标 */
+  caret-color: transparent;
+  --prosemirror-virtual-cursor-color: var(--accent);
   font-size: 16px;
   line-height: 1.75;
   letter-spacing: 0.01em;
 }
 
+/* 编辑器里的普通输入框（图片图注等）不属于虚拟光标管辖，恢复原生主题色光标 */
+.rich-editor .milkdown .ProseMirror input,
+.rich-editor .milkdown textarea {
+  caret-color: var(--accent);
+}
+
 .rich-editor .milkdown .ProseMirror:focus,
 .rich-editor .milkdown .ProseMirror:focus-visible {
   outline: none;
+}
+
+/* 正文光标改为自绘 macOS 风格光标（macCaret.ts），隐藏 Crepe 自带虚拟光标 */
+.rich-editor .milkdown .ProseMirror .prosemirror-virtual-cursor {
+  display: none !important;
+}
+
+/* 自绘 macOS 风格编辑光标：3px 圆角胶囊 + 一点柔光，柔和呼吸式闪烁 */
+.ink-caret {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--caret-width, 3px);
+  height: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+  pointer-events: none;
+  z-index: 60;
+  opacity: 0;
+}
+.ink-caret.is-on {
+  opacity: 1;
+}
+.ink-caret.is-on.is-blinking {
+  animation: ink-caret-blink 1.06s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes ink-caret-blink {
+  0%,
+  44% {
+    opacity: 1;
+  }
+  54%,
+  90% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink-caret.is-on.is-blinking {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* 代码块 / 源码 / Markdown 源码编辑器里的 CodeMirror 光标同步加宽 */
+.rich-editor .milkdown .cm-cursor,
+.rich-editor .milkdown .cm-dropCursor,
+.md-editor-pane .cm-cursor,
+.md-editor-pane .cm-dropCursor {
+  border-left-width: var(--caret-width, 3px);
 }
 
 .rich-editor .milkdown .ProseMirror ::selection {
@@ -2378,36 +2441,7 @@ body.term-resizing {
   height: 5px;
 }
 
-.rich-editor .milkdown .ProseMirror table {
-  border-collapse: collapse;
-  width: auto;
-  max-width: 100%;
-  margin: 1.2em 0;
-  font-size: 0.9375em;
-  line-height: 1.6;
-}
-
-.rich-editor .milkdown .ProseMirror table th,
-.rich-editor .milkdown .ProseMirror table td {
-  padding: 8px 14px;
-  border: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.rich-editor .milkdown .ProseMirror table th {
-  background: var(--surface-sunken);
-  font-weight: 500;
-}
-
-.rich-editor .milkdown .ProseMirror table tr:nth-child(2n) {
-  background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
-}
-
-/* 悬停只高亮数据行：表头是 th，不参与，避免整表一起亮 */
-.rich-editor .milkdown .ProseMirror table tbody tr:hover td {
-  background: var(--surface-hover);
-}
+/* 正文表格的完整样式见文末「亚克力表格卡片」与 acrylic.css，这里不再保留旧版带竖线 / 斑马纹的规则 */
 
 .rich-editor .milkdown .ProseMirror :not(pre) > code {
   padding: 2px 5px;
@@ -3013,7 +3047,7 @@ body.term-resizing {
 }
 
 .rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 
 .rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar-track,
@@ -3172,10 +3206,10 @@ body.term-resizing {
   overflow-y: auto;
 }
 
-/* 正文滚动条：6px 细条（markview 的 body 滚动条） */
+/* 代码块内滚动条：8px */
 .rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 .rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar-track,
@@ -3457,44 +3491,60 @@ body.term-resizing {
   color: var(--text-tertiary);
 }
 
-/* ---------- 语雀式表格交互层 ---------- */
+/* ---------- 表格交互层：上方玻璃工具条 ---------- */
 
 .tbl-layer {
-  position: absolute;
+  /* Teleport 到 body：祖先的 backdrop-filter 会把 fixed 变成相对该祖先定位，坐标会整体偏移 */
+  position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 40;
 }
 
+/* 工具条：独立一行悬在表格卡片上方右侧，玻璃胶囊，绝不遮挡表头 */
 .tbl-toolbar {
   position: fixed;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 1px;
-  padding: 4px;
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px;
+  box-sizing: border-box;
   transform: translateX(-50%);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-overlay);
+  background: var(--overlay-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  box-shadow: var(--glass-shadow-sm), var(--glass-highlight);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
   pointer-events: auto;
   white-space: nowrap;
+  transition: opacity 0.14s ease;
+}
+
+/* 表格贴近可视区顶边、上方放不下时先隐身，避免压住表头（底部操作栏仍可用） */
+.tbl-toolbar.is-hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .tbl-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: var(--r-sm);
-  font-size: 12px;
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
   color: var(--text-secondary);
-  transition: background 120ms ease, color 120ms ease;
+  font: 500 12px/1 var(--font-ui, inherit);
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .tbl-btn:hover {
-  background: var(--surface-hover);
+  background: var(--tbl-hover);
   color: var(--text-primary);
 }
 
@@ -3508,34 +3558,11 @@ body.term-resizing {
 }
 
 .tbl-sep {
-  /* 表格工具条的组间隔：同样只留空白，不画线 */
-  width: 14px;
-  height: 1px;
-  margin: 0;
-  background: none;
-}
-
-.tbl-plus {
-  position: fixed;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  color: var(--text-tertiary);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1;
-  box-shadow: var(--shadow-chip);
-  pointer-events: auto;
-  transition: color 120ms ease, border-color 120ms ease;
-}
-
-.tbl-plus:hover {
-  color: var(--accent-ink);
-  border-color: var(--accent);
+  width: 1px;
+  height: 14px;
+  margin: 0 4px;
+  background: var(--tbl-line);
+  flex: none;
 }
 
 /* ---------- 标题栏 git 同步 ---------- */
@@ -4114,11 +4141,12 @@ body.term-resizing {
   min-width: max-content;
 }
 
-/* 多列表格横向滚动：列不压缩，滚动条细到不干扰阅读 */
+/* 多列表格横向滚动：列不压缩，滚动条 8px（滑块贴边铺满） */
 .milkdown .milkdown-table-block .table-wrapper {
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 2px;
+  padding-bottom: 0;
+  scrollbar-width: thin;
 }
 
 .milkdown .milkdown-table-block .table-wrapper::-webkit-scrollbar {
@@ -4126,8 +4154,14 @@ body.term-resizing {
 }
 
 .milkdown .milkdown-table-block .table-wrapper::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  border: none;
   border-radius: 999px;
+  background-clip: border-box;
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+}
+
+.milkdown .milkdown-table-block .table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-primary) 36%, transparent);
 }
 
 .milkdown .milkdown-table-block .table-wrapper::-webkit-scrollbar-track {
@@ -4135,18 +4169,27 @@ body.term-resizing {
 }
 
 /* ---------- 表格交互反馈 ---------- */
-/* 框选多个单元格：ProseMirror 会加 .selectedCell，之前没有样式，选中范围完全看不见 */
+/* 框选多个单元格：ProseMirror 会加 .selectedCell —— 只给淡橙填充，不画描边框 */
 .milkdown .milkdown-table-block th.selectedCell,
 .milkdown .milkdown-table-block td.selectedCell {
   position: relative;
+  background: var(--tbl-sel) !important;
 }
 
-.milkdown .milkdown-table-block .selectedCell::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  pointer-events: none;
+/* 单击单元格进入编辑：去掉所有焦点 / 选中节点轮廓（浏览器默认蓝框、Crepe 的 primary outline） */
+.milkdown .milkdown-table-block th:focus,
+.milkdown .milkdown-table-block td:focus,
+.milkdown .milkdown-table-block th:focus-visible,
+.milkdown .milkdown-table-block td:focus-visible,
+.milkdown .milkdown-table-block th:has(.ProseMirror-selectednode),
+.milkdown .milkdown-table-block td:has(.ProseMirror-selectednode),
+.milkdown .milkdown-table-block th.ProseMirror-selectednode,
+.milkdown .milkdown-table-block td.ProseMirror-selectednode,
+.milkdown .milkdown-table-block th .ProseMirror-selectednode,
+.milkdown .milkdown-table-block td .ProseMirror-selectednode {
+  outline: none !important;
+  background-color: transparent;
+  box-shadow: none;
 }
 
 /* 选区底色已经表达选中，单元格内文字不再叠一层高亮 */
@@ -4161,15 +4204,17 @@ body.term-resizing {
   width: 2px;
 }
 
-/* Crepe 自带的行列「+」与按钮组和悬浮工具条功能重复，只保留拖拽手柄 */
-.milkdown .milkdown-table-block .line-handle,
-.milkdown .milkdown-table-block .cell-handle .button-group {
-  display: none;
+/* Crepe 自带的拖拽手柄 / 行列「+」/按钮组全部收起：
+   增删行列交给上方工具条与卡片底部的「＋ 添加行 / ＋ 添加列」操作栏 */
+.milkdown .milkdown-table-block .handle,
+.milkdown .milkdown-table-block .cell-handle,
+.milkdown .milkdown-table-block .line-handle {
+  display: none !important;
 }
 
 /* 拖拽预览：跟随指针的半透明表格，走中性底而不是默认高饱和 */
 .milkdown .milkdown-table-block .drag-preview {
-  background: var(--surface);
+  background: var(--tbl-head-solid);
   opacity: 0.6;
   outline: 1px solid var(--accent);
   outline-offset: -1px;
@@ -7102,75 +7147,92 @@ button.sync-host:hover {
   background: transparent;
 }
 
-/* ---------- 正文表格：语雀样式 ---------- */
+/* ---------- 正文表格：亚克力表格卡片（对应 table-preview 方案） ---------- */
 .rich-editor .milkdown .ProseMirror .milkdown-table-block {
-  /* 下边距归零：语雀表格下面紧跟正文，没有额外空隙 */
-  margin: 1.2em 0 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  margin: 14px 0 8px;
   overflow: hidden;
 }
 
-.rich-editor .milkdown .ProseMirror table {
-  border-collapse: collapse;
+/* 只画横向发丝线：去掉所有竖线与斑马纹 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children {
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
-  font-size: 0.9375em;
-  border: none;
   margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  border: none;
 }
 
-.rich-editor .milkdown .ProseMirror th,
-.rich-editor .milkdown .ProseMirror td {
-  border: none;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding: 6px 10px;
+/* 单元格网格：淡橙发丝边框（横竖都画），去掉最右列右边框 / 最后一行下边框 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children th,
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children td {
+  padding: 11px 16px;
   min-width: 80px;
-  vertical-align: top;
-  line-height: 1.5;
+  border: none;
+  border-right: 1px solid var(--tbl-line);
+  border-bottom: 1px solid var(--tbl-line);
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.55;
   background: transparent;
   /* 长英文串 / URL 不能把列撑破，按单元格宽度折行 */
   overflow-wrap: anywhere;
+  transition: background-color 0.14s ease;
 }
 
-.rich-editor .milkdown .ProseMirror tr > th:last-child,
-.rich-editor .milkdown .ProseMirror tr > td:last-child {
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children tr > th:last-child,
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children tr > td:last-child {
   border-right: none;
 }
 
-.rich-editor .milkdown .ProseMirror tbody tr:last-child td {
+/* 表头行（milkdown 没有 thead，表头是 tbody 里第一行 th）：略小一号、字重 600、底边线稍明显 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children th {
+  background: var(--tbl-head-bg);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--tbl-line);
+  user-select: none;
+}
+
+/* 正文单元格 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children td {
+  color: var(--text-primary);
+}
+
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children tbody tr:last-child td {
   border-bottom: none;
 }
 
-.rich-editor .milkdown .ProseMirror th p,
-.rich-editor .milkdown .ProseMirror td p {
+/* 第一列稍强调，像「行名」 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children td:first-child {
+  font-weight: 500;
+}
+
+/* 悬停整行：淡橙洗色（表头是 th，不参与） */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block table.children tbody tr:hover td {
+  background: var(--tbl-hover);
+}
+
+.rich-editor .milkdown .ProseMirror .milkdown-table-block th p,
+.rich-editor .milkdown .ProseMirror .milkdown-table-block td p {
   margin: 0;
   padding: 0;
 }
 
 /* 单元格内的 <br> atom：隐藏字面文本，用块级伪元素折行 */
-.rich-editor .milkdown .ProseMirror th span[data-type="html"][data-value="<br>"],
-.rich-editor .milkdown .ProseMirror td span[data-type="html"][data-value="<br>"] {
+.rich-editor .milkdown .ProseMirror .milkdown-table-block th span[data-type="html"][data-value="<br>"],
+.rich-editor .milkdown .ProseMirror .milkdown-table-block td span[data-type="html"][data-value="<br>"] {
   font-size: 0;
 }
 
-.rich-editor .milkdown .ProseMirror th span[data-type="html"][data-value="<br>"]::after,
-.rich-editor .milkdown .ProseMirror td span[data-type="html"][data-value="<br>"]::after {
+.rich-editor .milkdown .ProseMirror .milkdown-table-block th span[data-type="html"][data-value="<br>"]::after,
+.rich-editor .milkdown .ProseMirror .milkdown-table-block td span[data-type="html"][data-value="<br>"]::after {
   content: "";
   display: block;
-}
-
-.rich-editor .milkdown .ProseMirror th {
-  background: var(--surface-sunken);
-  color: var(--text-primary);
-  font-weight: 500;
-  text-align: left;
-}
-
-.rich-editor .milkdown .ProseMirror td.selectedCell,
-.rich-editor .milkdown .ProseMirror th.selectedCell {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 /* 亮色主题：开启态是太阳（暗色主题保持月亮） */

@@ -153,9 +153,13 @@ html.acrylic-on body {
 }
 
 :root[data-theme="dark"] .tab-indicator {
+  /* 深色下标签栏本身很暗，激活指示条要明显亮一档才看得出当前文档 */
+  background: color-mix(in srgb, #ffffff 12%, #2a2c31);
+  border-color: rgba(205, 208, 213, 0.26);
   box-shadow:
-    0 6px 16px -8px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 8px 22px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.05);
 }
 
 .tab {
@@ -180,13 +184,19 @@ html.acrylic-on body {
   font-weight: 500;
 }
 
+/* 顶部操作工具栏 / 编辑器顶栏：必须实色纸面（不能透），正文滚动时从下面穿过不能被看到 */
 .editor-toolbar {
-  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  background: var(--surface-solid);
   border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.4);
+}
+
+:root[data-theme="dark"] .editor-toolbar {
+  box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.03);
 }
 
 .rich-editor .milkdown .milkdown-top-bar {
-  background: color-mix(in srgb, var(--text-primary) 4%, var(--surface));
+  background: var(--surface-solid);
   border-bottom: 1px solid var(--border);
 }
 
@@ -278,17 +288,24 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
   backdrop-filter: blur(16px) saturate(140%);
 }
 
-/* 表格 */
+/* 表格卡片：极淡橙洗色毛玻璃，外沿细线，圆角裁切（对应 table-preview 方案） */
 .rich-editor .milkdown .ProseMirror .milkdown-table-block {
-  border: 1px solid var(--tint-line);
-  border-radius: 10px;
-  background: var(--tint-glass);
+  border: 1px solid var(--tbl-line);
+  border-radius: 14px;
+  background: var(--tbl-bg);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
+  transition: border-color 0.18s ease;
 }
 
-.rich-editor .milkdown .ProseMirror th {
-  background: var(--tint-glass-strong);
+.rich-editor .milkdown .ProseMirror .milkdown-table-block:hover,
+.rich-editor .milkdown .ProseMirror .milkdown-table-block.tbl-on {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--tbl-line));
+}
+
+/* 表头行：比正文多一层淡橙玻璃 */
+.rich-editor .milkdown .ProseMirror .milkdown-table-block th {
+  background: var(--tbl-head-bg);
 }
 
 /* 富文本代码卡片：顶栏 + 正文同一块毛玻璃 */
@@ -361,14 +378,35 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
   background: var(--accent);
 }
 
-/* ---------- 7. 滚动条：细、贴纸面 ---------- */
+/* ---------- 7. 滚动条：统一 8px，贴纸面 ---------- */
 ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text-primary) 22%, transparent);
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--text-primary) 34%, transparent);
+}
+
+/* 左侧边栏（笔记树 / 文件列表等）：滚动条单独收细到 8px（滑块贴边铺满，不再做透明内边距） */
+.sidebar {
+  scrollbar-width: thin;
+}
+.sidebar::-webkit-scrollbar,
+.sidebar ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.sidebar::-webkit-scrollbar-thumb,
+.sidebar ::-webkit-scrollbar-thumb {
+  border: none;
+  border-radius: 999px;
+  background-clip: border-box;
+  background: color-mix(in srgb, var(--text-primary) 22%, transparent);
+}
+.sidebar::-webkit-scrollbar-thumb:hover,
+.sidebar ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-primary) 36%, transparent);
 }
 
 /* ---------- 8. 动效辅助：由 anime.js 驱动的元素初始隐藏放在 JS 里，这里只给动效提示 ---------- */
@@ -378,7 +416,14 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
   translate: -50% 0;
 }
 
-/* 主题切换柔光遮罩（anime.js 淡入淡出） */
+/* 深浅色切换：整页旧快照 → 新界面交叉淡入淡出（对应 motion.ts 的 View Transition 路径） */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 主题切换柔光遮罩（仅不支持 View Transitions 的内核兜底，颜色由 JS 固定为切换前的画布色） */
 .theme-veil {
   position: fixed;
   inset: 0;
@@ -388,13 +433,14 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
   background: var(--canvas);
 }
 
-/* 切换文档：新正文子块交错上浮（620ms · stagger 48ms · outExpo，对应样式预览的入场）。
+/* 切换文档：新正文快速入场（260ms · 前 6 块错峰 16ms · 其余最多 96ms 延迟）。
    由 motion.ts 的 playDocEnter() 给 .rich-editor-body 临时挂 doc-entering 类触发，
-   用 CSS 动画而不是内联样式，避免和 ProseMirror 自身的重渲染打架。 */
+   用 CSS 动画而不是内联样式，避免和 ProseMirror 自身的重渲染打架。
+   延迟封顶，避免长文档后半部分长时间停在 opacity: 0 造成切换卡顿的观感。 */
 @keyframes doc-block-in {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -403,31 +449,24 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
 }
 
 .rich-editor-body.doc-entering .ProseMirror > * {
-  animation: doc-block-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: doc-block-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .rich-editor-body.doc-entering .ProseMirror > *:nth-child(1) { animation-delay: 0ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(2) { animation-delay: 48ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(3) { animation-delay: 96ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(4) { animation-delay: 144ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(5) { animation-delay: 192ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(6) { animation-delay: 240ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(7) { animation-delay: 288ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(8) { animation-delay: 336ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(9) { animation-delay: 384ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(10) { animation-delay: 432ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(11) { animation-delay: 480ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(12) { animation-delay: 528ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(13) { animation-delay: 576ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(14) { animation-delay: 624ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(15) { animation-delay: 672ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(16) { animation-delay: 720ms; }
-.rich-editor-body.doc-entering .ProseMirror > *:nth-child(n + 17) { animation-delay: 768ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(2) { animation-delay: 16ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(3) { animation-delay: 32ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(4) { animation-delay: 48ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(5) { animation-delay: 64ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(6) { animation-delay: 80ms; }
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(n + 7) { animation-delay: 96ms; }
+/* 首屏之外（大约 24 块以后）不再做位移动画，避免长文档一次挂上百个合成层拖慢首帧 */
+.rich-editor-body.doc-entering .ProseMirror > *:nth-child(n + 25) { animation: none; }
 
 /* 源码模式的行同步入场（单色淡入，不逐行错峰） */
 .rich-editor-body.doc-entering .cm-content > * {
-  animation: doc-block-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: doc-block-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.rich-editor-body.doc-entering .cm-content > *:nth-child(n + 25) { animation: none; }
 
 /* 减弱动态效果：不做任何装饰性过渡 */
 @media (prefers-reduced-motion: reduce) {

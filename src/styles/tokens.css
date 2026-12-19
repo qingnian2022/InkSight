@@ -22,6 +22,9 @@
   --accent-ink: #c2410c;
   --on-solid: #ffffff;
 
+  /* 编辑光标宽度：正文自绘 macOS 风格光标 3px；代码块 / 源码模式 CodeMirror 光标同步用 3px */
+  --caret-width: 3px;
+
   /* ---------- 玻璃材质（亚克力） ---------- */
   --glass-blur: 30px;
   --glass-sat: 118%;
@@ -47,6 +50,16 @@
   --tint-glass: color-mix(in srgb, var(--accent) 2.5%, rgba(255, 255, 255, 0.42));
   --tint-glass-strong: color-mix(in srgb, var(--accent) 4%, rgba(255, 255, 255, 0.36));
   --tint-line: color-mix(in srgb, var(--accent) 9%, rgba(20, 20, 20, 0.045));
+
+  /* 表格卡片（table-preview 方案）：淡橙毛玻璃卡片 / 横向发丝线 / 整行悬停 / 多格选中 */
+  --tbl-bg: color-mix(in srgb, var(--accent) 2.5%, rgba(255, 255, 255, 0.42));
+  --tbl-head-bg: color-mix(in srgb, var(--accent) 5%, rgba(255, 255, 255, 0.36));
+  --tbl-line: color-mix(in srgb, var(--accent) 9%, rgba(20, 20, 20, 0.055));
+  --tbl-line-soft: color-mix(in srgb, var(--accent) 4%, rgba(20, 20, 20, 0.035));
+  --tbl-hover: color-mix(in srgb, var(--accent) 5.5%, transparent);
+  --tbl-sel: color-mix(in srgb, var(--accent) 9%, transparent);
+  --tbl-sel-ring: color-mix(in srgb, var(--accent) 62%, transparent);
+  --tbl-head-solid: #f6f1ec;
 
   /* 浏览器 / 亚克力不可用时的兜底壁纸：淡桃橙 → 淡蓝紫（Arke 宣传图桌面） */
   --wallpaper:
@@ -211,6 +224,15 @@
   --tint-glass: color-mix(in srgb, var(--accent) 1%, rgba(205, 208, 213, 0.03));
   --tint-glass-strong: color-mix(in srgb, var(--accent) 1.5%, rgba(205, 208, 213, 0.026));
   --tint-line: color-mix(in srgb, var(--accent) 4.5%, rgba(205, 208, 213, 0.05));
+
+  --tbl-bg: color-mix(in srgb, var(--accent) 1%, rgba(205, 208, 213, 0.03));
+  --tbl-head-bg: color-mix(in srgb, var(--accent) 2%, rgba(205, 208, 213, 0.03));
+  --tbl-line: color-mix(in srgb, var(--accent) 4.5%, rgba(205, 208, 213, 0.075));
+  --tbl-line-soft: color-mix(in srgb, var(--accent) 2%, rgba(205, 208, 213, 0.045));
+  --tbl-hover: color-mix(in srgb, var(--accent) 6%, transparent);
+  --tbl-sel: color-mix(in srgb, var(--accent) 11%, transparent);
+  --tbl-sel-ring: color-mix(in srgb, var(--accent) 70%, transparent);
+  --tbl-head-solid: #2a2a2d;
 
   /* 深色兜底壁纸：暗蓝青 → 近黑 */
   --wallpaper:
