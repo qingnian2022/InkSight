@@ -2286,52 +2286,74 @@ body.term-resizing {
   margin-bottom: 0;
 }
 
-/* Crepe 的列表是 flex 结构：圆点独占 24px + 10px gap，这里收紧 */
+/* ---------- 列表（无序 / 有序 / 任务） ----------
+ * Crepe 的列表项是 flex 结构：标记列 label-wrapper + 正文列 .children。
+ * - 标记列固定 22px：圆点、编号、待办框共用一条中轴，正文永远从同一列起
+ * - 标记色比正文淡一档但清晰可读；无序三级依次是 实心圆 → 空心环 → 圆角方块
+ * - 有序编号右对齐 + 等宽数字：1. 与 10. 的正文起点不跳动
+ * - 条目间距 6px；嵌套每级固定 28px，左侧细导轨落在上一级标记中轴上
+ * - 整个列表左移 7px 贴近段落左缘：一级正文缩进约 24px，圆点几乎与正文左边界齐平
+ */
 .rich-editor .milkdown .milkdown-list-item-block {
-  padding-left: 0.15em;
+  margin-left: -7px;
+  padding-left: 0;
 }
 
-.rich-editor .milkdown .milkdown-list-item-block > .list-item {
-  gap: 4px;
-}
-
+.rich-editor .milkdown .milkdown-list-item-block > .list-item,
 .rich-editor .milkdown .milkdown-list-item-block li {
-  gap: 4px;
+  gap: 6px;
   line-height: 1.75;
 }
 
-/* 条目之间给一点呼吸，连续多行不会挤成一块 */
-.rich-editor .milkdown .milkdown-list-item-block li.list-item + li.list-item {
-  margin-top: 4px;
-}
-
-/* 嵌套列表与上一段落之间留白，语雀是 6px 左右 */
-.rich-editor .milkdown .milkdown-list-item-block .children > .milkdown-list-item-block {
+/* 条目之间给一点呼吸：每个条目是独立的 .milkdown-list-item-block，同级互为兄弟 */
+.rich-editor .milkdown .milkdown-list-item-block + .milkdown-list-item-block {
   margin-top: 6px;
 }
 
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper {
-  /* 标记列高度跟随行高（1.75em），不再写死 28px —— 否则标记会比文字低半行 */
+  /* 固定列宽而不是跟随标记内容：无论是 1. 还是 10.、圆点还是待办框，正文起点都一样 */
+  flex: none;
+  width: 22px;
+  min-width: 22px;
+  /* 标记列高度跟随行高（1.75em），与首行文字垂直居中 */
   height: 1.75em;
-  /* 主题库把这里写死 24px：标记会被推离文字十几像素，必须显式收窄 */
-  width: auto;
-  min-width: 12px;
   padding: 0;
   line-height: 1.75em;
   display: flex;
   align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--text-primary) 40%, transparent);
+}
+
+/* 标记本体：去掉 Crepe 写死的 24×32 盒子；圆点 SVG 隐藏，统一用 ::before 画 */
+.rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .bullet,
+.rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .ordered {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+}
+
+.rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .bullet > svg {
+  display: none;
+}
+
+/* 有序编号：右对齐、等宽数字、中性偏淡的墨色 */
+.rich-editor .milkdown .milkdown-list-item-block li .label-wrapper:has(.ordered) {
   justify-content: flex-end;
-  /* 比正文淡一档：语雀的标记是明显的弱化灰 */
-  color: color-mix(in srgb, var(--text-tertiary) 70%, transparent);
+  padding-right: 2px;
+  box-sizing: border-box;
 }
 
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .ordered {
-  width: auto;
-  min-width: 16px;
-  padding: 0;
-  text-align: right;
+  color: color-mix(in srgb, var(--text-primary) 56%, transparent);
+  font-size: 0.9375em;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
+  letter-spacing: 0.01em;
+  line-height: 1.75em;
+  text-align: right;
 }
 
 /* Milkdown 默认用 ⦿ 这个字形当圆点：字号归零后用伪元素重画，才能控制直径 */
@@ -2342,37 +2364,51 @@ body.term-resizing {
   justify-content: center;
 }
 
+/* 一级：6px 实心圆 */
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .bullet::before {
   content: "";
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-/* 二级空心圆 */
+/* 二级：6px 空心环 */
 .rich-editor .milkdown .milkdown-list-item-block li li .label-wrapper .bullet::before {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   background: transparent;
   border: 1.5px solid currentColor;
   box-sizing: border-box;
 }
 
-/* 三级小方块 */
+/* 三级：5px 圆角方块 */
 .rich-editor .milkdown .milkdown-list-item-block li li li .label-wrapper .bullet::before {
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
   background: currentColor;
   border: none;
   box-sizing: border-box;
 }
 
-/* 列表项内部的段落不要再带段落间距，否则每行会松成两倍 */
+/* 嵌套列表：与父项之间留 6px；细导轨落在上一级标记中轴上（负 margin 把多出来的缩进抵消掉） */
+.rich-editor .milkdown .milkdown-list-item-block .children > .content-dom > ul,
+.rich-editor .milkdown .milkdown-list-item-block .children > .content-dom > ol {
+  margin-top: 6px;
+  margin-left: -17px;
+  padding-left: 16px;
+  border-left: 1px solid color-mix(in srgb, var(--text-primary) 11%, transparent);
+}
+
+/* 列表项内部的段落不要再带段落间距，否则每行会松成两倍；只有真正的多段落才留一点 */
 .rich-editor .milkdown .milkdown-list-item-block .children p {
   margin: 0;
   padding: 0;
+}
+
+.rich-editor .milkdown .milkdown-list-item-block .children > .content-dom > p + p {
+  margin-top: 4px;
 }
 
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper svg {
@@ -7240,10 +7276,10 @@ button.sync-host:hover {
 /* ---------- 任务列表勾选框：字符 ☑/□ 换成实体方块 ---------- */
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .unchecked,
 .rich-editor .milkdown .milkdown-list-item-block li .label-wrapper .checked {
-  width: 17px;
-  min-width: 17px;
-  height: 17px;
-  border-radius: 4px;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 4.5px;
   border: 1.5px solid var(--border-strong);
   box-sizing: border-box;
   display: flex;
