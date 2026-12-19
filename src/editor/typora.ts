@@ -1,7 +1,16 @@
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
-import { StateField } from "@codemirror/state";
+import { StateEffect, StateField } from "@codemirror/state";
 import type { EditorState, Line, Range, Text } from "@codemirror/state";
+import { showToast } from "../ui/toast";
+import { getView } from "./viewRef";
+import {
+  CODE_COLLAPSE_LINES,
+  ICON_CHECK,
+  ICON_CHEVRON_DOWN,
+  ICON_CHEVRON_UP,
+  ICON_COPY,
+} from "./code-icons";
 
 /**
  * Live Preview：
@@ -27,16 +36,40 @@ class RuleWidget extends WidgetType {
   }
 }
 
+/** 展开 / 收起超长代码块（按 blockId 记录，默认收起） */
+const toggleCodeExpand = StateEffect.define<{ id: string; expanded: boolean }>();
+
+export const expandedCodeBlocks = StateField.define<Set<string>>({
+  create: () => new Set<string>(),
+  update(value, tr) {
+    let next: Set<string> | null = null;
+    for (const effect of tr.effects) {
+      if (!effect.is(toggleCodeExpand)) continue;
+      if (!next) next = new Set(value);
+      if (effect.value.expanded) next.add(effect.value.id);
+      else next.delete(effect.value.id);
+    }
+    return next ?? value;
+  },
+});
+
 class FenceWidget extends WidgetType {
   constructor(
     readonly lang: string,
     readonly source: string,
+    readonly blockId: string,
+    readonly expanded: boolean,
   ) {
     super();
   }
 
   eq(other: FenceWidget) {
-    return other.lang === this.lang && other.source === this.source;
+    return (
+      other.lang === this.lang &&
+      other.source === this.source &&
+      other.blockId === this.blockId &&
+      other.expanded === this.expanded
+    );
   }
 
   /** 让点击事件落到按钮上，而不是被编辑器吞掉 */
@@ -44,38 +77,75 @@ class FenceWidget extends WidgetType {
     return false;
   }
 
+  /** 顶栏：左侧小写语言名，右侧 展开/收起 + 复制（图标按钮），对齐 markview-vue */
   toDOM() {
     const bar = document.createElement("div");
     bar.className = "cm-code-bar";
 
     const lang = document.createElement("span");
     lang.className = "cm-code-lang";
-    lang.textContent = this.lang || "plain";
+    lang.textContent = this.lang || "text";
+
+    const actions = document.createElement("div");
+    actions.className = "cm-code-actions";
+
+    const lineCount = this.source.length === 0 ? 1 : this.source.split("\n").length;
+    if (lineCount > CODE_COLLAPSE_LINES) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "cm-code-toggle";
+      toggle.title = this.expanded ? "收起" : "展开";
+      toggle.setAttribute("aria-label", toggle.title);
+      toggle.setAttribute("aria-expanded", String(this.expanded));
+      toggle.innerHTML = this.expanded ? ICON_CHEVRON_UP : ICON_CHEVRON_DOWN;
+      toggle.addEventListener("mousedown", (e) => e.preventDefault());
+      toggle.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        // 走状态字段而不是直接改 DOM：CM 看到外部改 class 会按装饰重建行，改回去
+        getView()?.dispatch({
+          effects: toggleCodeExpand.of({ id: this.blockId, expanded: !this.expanded }),
+        });
+      });
+      actions.appendChild(toggle);
+    }
 
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "cm-code-copy";
-    copy.textContent = "复制";
+    copy.title = "复制";
+    copy.setAttribute("aria-label", "复制");
+    copy.innerHTML = ICON_COPY;
+    let resetTimer = 0;
     copy.addEventListener("mousedown", (e) => e.preventDefault());
     copy.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      void navigator.clipboard.writeText(this.source).then(
-        () => {
-          copy.textContent = "已复制";
-          copy.dataset.state = "done";
-          window.setTimeout(() => {
-            copy.textContent = "复制";
-            delete copy.dataset.state;
-          }, 1200);
-        },
-        () => {
-          copy.textContent = "失败";
-        },
-      );
+      const done = () => {
+        showToast("复制成功");
+        copy.innerHTML = ICON_CHECK;
+        copy.title = "已复制";
+        copy.setAttribute("aria-label", "已复制");
+        copy.dataset.state = "done";
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          if (!copy.isConnected) return;
+          copy.innerHTML = ICON_COPY;
+          copy.title = "复制";
+          copy.setAttribute("aria-label", "复制");
+          delete copy.dataset.state;
+        }, 2000);
+      };
+      const fail = () => showToast("复制失败", "error");
+      try {
+        void navigator.clipboard.writeText(this.source).then(done, fail);
+      } catch {
+        fail();
+      }
     });
+    actions.appendChild(copy);
 
-    bar.append(lang, copy);
+    bar.append(lang, actions);
     return bar;
   }
 }
@@ -299,7 +369,7 @@ function rangeHasSelection(active: Set<number>, first: number, last: number): bo
   return false;
 }
 
-function build(state: EditorState): DecorationSet {
+function build(state: EditorState, expanded: Set<string>): DecorationSet {
   const ranges: Range<Decoration>[] = [];
   const doc = state.doc;
 
@@ -325,23 +395,32 @@ function build(state: EditorState): DecorationSet {
 
       if (!rangeHasSelection(active, i, end)) {
         const lang = text.replace(/^\s*(```|~~~)/, "").trim();
-        const lastCodeLine = RE_FENCE.test(doc.line(end).text) ? end - 1 : end;
+        const hasCloseFence = end > i && RE_FENCE.test(doc.line(end).text);
+        const lastCodeLine = hasCloseFence ? end - 1 : end;
         const codeSource =
           lastCodeLine >= i + 1 ? collectLines(doc, i + 1, lastCodeLine) : "";
+        const blockId = String(line.from);
+        const isExpanded = expanded.has(blockId);
         ranges.push(
-          Decoration.replace({ widget: new FenceWidget(lang, codeSource) }).range(
-            line.from,
-            line.to,
-          ),
+          Decoration.replace({
+            widget: new FenceWidget(lang, codeSource, blockId, isExpanded),
+          }).range(line.from, line.to),
         );
         for (let k = i + 1; k <= end; k += 1) {
           const inner = doc.line(k);
           const classes = ["cm-codeblock"];
           if (k === i + 1) classes.push("cm-codeblock-start");
           if (k === end) classes.push("cm-codeblock-end");
+          // 收尾的 ``` 行只剩空壳：只保留底部内边距，不再占一行高度
+          if (hasCloseFence && k === end) classes.push("cm-codeblock-fence-end");
+          // 超过 15 行的部分默认折叠（与 markview 的 maxLines: 15 一致）
+          if (k <= lastCodeLine && k - (i + 1) >= CODE_COLLAPSE_LINES) {
+            classes.push("cm-codeblock-extra");
+            if (!isExpanded) classes.push("is-code-hidden");
+          }
           ranges.push(Decoration.line({ class: classes.join(" ") }).range(inner.from));
         }
-        if (end > i && RE_FENCE.test(doc.line(end).text)) {
+        if (hasCloseFence) {
           ranges.push(Decoration.replace({}).range(doc.line(end).from, doc.line(end).to));
         }
       }
@@ -394,9 +473,12 @@ function collectLines(doc: Text, first: number, last: number): string {
  * "Block decorations may not be specified via plugins"，并让视图半初始化。
  */
 export const typoraRendering = StateField.define<DecorationSet>({
-  create: (state) => build(state),
+  create: (state) => build(state, state.field(expandedCodeBlocks)),
   update: (value, tr) => {
-    if (tr.docChanged || tr.selection) return build(tr.state);
+    const toggled = tr.effects.some((e) => e.is(toggleCodeExpand));
+    if (tr.docChanged || tr.selection || toggled) {
+      return build(tr.state, tr.state.field(expandedCodeBlocks));
+    }
     return value.map(tr.changes);
   },
   provide: (field) => EditorView.decorations.from(field),

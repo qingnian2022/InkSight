@@ -7,6 +7,8 @@ import type { EditorView } from "@milkdown/prose/view";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import { codeTheme } from "../editor/code-theme";
+import { markviewCodePlugin, onMarkviewCodeCopied } from "../editor/markview-code";
+import { ICON_CHEVRON_DOWN, ICON_CLOSE, ICON_COPY, ICON_SEARCH } from "../editor/code-icons";
 import { calloutPlugin, insertCallout, type CalloutType } from "../editor/callouts";
 import { headingFoldPlugin, toggleFoldAtCursor } from "../editor/heading-fold";
 import { foldBlockPlugin, insertFoldBlock } from "../editor/fold-block";
@@ -625,9 +627,15 @@ async function mount() {
         onUpload: uploadImage,
       },
       [Crepe.Feature.CodeMirror]: {
-        // 配色换成项目自己的低饱和色板（不显示行号）
+        // 配色换成 GitHub Light / Dark（对齐 markview-vue 的代码块）
         theme: codeTheme,
         copyText: "复制",
+        copyIcon: ICON_COPY,
+        onCopy: onMarkviewCodeCopied,
+        // 语言选择器的图标也统一成同一套 lucide 线性图标
+        expandIcon: ICON_CHEVRON_DOWN,
+        searchIcon: ICON_SEARCH,
+        clearSearchIcon: ICON_CLOSE,
         searchPlaceholder: "搜索语言",
         noResultText: "没有匹配的语言",
         previewLabel: "预览",
@@ -666,6 +674,8 @@ async function mount() {
 
   // 语雀式提示块（> [!TIP]）与标题折叠
   instance.editor.use(calloutPlugin).use(headingFoldPlugin).use(foldBlockPlugin).use(noNestedQuote).use(listNormalizePlugin);
+  // 代码块：折叠 / 复制按钮状态 / 复制提示（对齐 markview-vue 的 CodeBlock）
+  instance.editor.use(markviewCodePlugin);
 
   let ready = false;
 

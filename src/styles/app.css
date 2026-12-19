@@ -1995,41 +1995,48 @@ body.term-resizing {
   background: var(--surface-sunken);
 }
 
-/* 代码块：整行背景拼成一张卡片，首尾行负责圆角和上下边框 */
+/* 代码块（Live Preview）：整行背景拼成 markview-vue 的 CodeBlock 卡片 ——
+   36px 顶栏（左侧小写语言名，右侧 展开/收起 + 复制 图标按钮）+ 正文区；无行号 */
 .editor-host .cm-codeblock {
-  background: var(--code-bg);
+  background: var(--mv-code-body-bg);
   font-family: var(--font-mono);
-  font-size: 14px;
-  line-height: 1.7;
-  padding-left: 16px;
-  padding-right: 16px;
+  font-size: 13px;
+  line-height: 1.625;
+  padding-left: 20px;
+  padding-right: 20px;
   box-shadow:
-    inset 1px 0 var(--code-border),
-    inset -1px 0 var(--code-border);
+    inset 1px 0 var(--mv-code-border),
+    inset -1px 0 var(--mv-code-border);
 }
 
 .editor-host .cm-codeblock-start {
-  border-radius: 0;
-  padding-top: 12px;
-  box-shadow:
-    inset 1px 0 var(--code-border),
-    inset -1px 0 var(--code-border),
-    inset 0 1px var(--code-border);
+  padding-top: 16px;
 }
 
 .editor-host .cm-codeblock-end {
-  border-radius: 0 0 var(--r-md) var(--r-md);
-  padding-bottom: 4px;
+  border-radius: 0 0 12px 12px;
+  padding-bottom: 16px;
   box-shadow:
-    inset 1px 0 var(--code-border),
-    inset -1px 0 var(--code-border),
-    inset 0 -1px var(--code-border);
+    inset 1px 0 var(--mv-code-border),
+    inset -1px 0 var(--mv-code-border),
+    inset 0 -1px var(--mv-code-border);
 }
 
-/* ---- 代码块顶栏：左边语言，右边复制 ---- */
+/* 收尾的 ``` 行只剩空壳：不占一行高度，只保留底部 16px 内边距 */
+.editor-host .cm-codeblock-fence-end {
+  line-height: 0;
+  font-size: 0;
+}
+
+/* 超过 15 行的部分：折叠时隐藏 */
+.editor-host .cm-codeblock-extra.is-code-hidden {
+  display: none;
+}
+
+/* ---- 代码块顶栏：左侧语言名，右侧 展开/收起 + 复制 ---- */
 
 .editor-host .cm-line:has(.cm-code-bar) {
-  line-height: 32px;
+  line-height: 36px;
 }
 
 /* CM6 在 widget 前后各插一个 widgetBuffer 占位图，块级 widget 会把它们顶成两行 */
@@ -2044,67 +2051,60 @@ body.term-resizing {
   justify-content: space-between;
   width: 100%;
   box-sizing: border-box;
-  height: 32px;
-  padding: 0 8px 0 12px;
-  background: var(--code-bg);
-  border: 1px solid var(--code-border);
+  height: 36px;
+  padding: 0 12px;
+  background: var(--mv-code-header-bg);
+  border: 1px solid var(--mv-code-border);
   border-bottom: none;
-  border-radius: var(--r-md) var(--r-md) 0 0;
-  font-family: var(--font-mono);
+  border-radius: 12px 12px 0 0;
+  font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--mv-code-label);
 }
 
 .editor-host .cm-code-lang {
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: lowercase;
 }
 
-.editor-host .cm-code-copy {
-  height: 22px;
-  padding: 0 10px;
-  border: 1px solid var(--code-border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-family: var(--font-ui);
-  font-size: 12px;
-  line-height: 20px;
+.editor-host .cm-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-host .cm-code-copy,
+.editor-host .cm-code-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mv-code-muted);
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background 100ms ease, color 100ms ease;
 }
 
-.editor-host .cm-code-copy:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+.editor-host .cm-code-copy:hover,
+.editor-host .cm-code-toggle:hover {
+  background: var(--mv-code-spotlight);
+  color: var(--mv-code-text);
 }
 
 .editor-host .cm-code-copy[data-state="done"] {
-  color: var(--accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--code-border));
+  color: var(--mv-code-text);
 }
 
-/* 行号：代码行逐行自增，每个代码块首行重置 */
-.editor-host .cm-codeblock {
-  counter-increment: code-line;
-}
-
-.editor-host .cm-codeblock-start {
-  counter-reset: code-line;
-}
-
-.editor-host .cm-codeblock::before {
-  content: counter(code-line);
-  display: inline-block;
-  width: 1.7em;
-  margin-right: 14px;
-  text-align: right;
-  color: var(--text-tertiary);
-  opacity: 0.55;
-  user-select: none;
-}
-
-.editor-host .cm-codeblock-end::before {
-  content: none;
+.editor-host .cm-code-copy svg,
+.editor-host .cm-code-toggle svg {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 .editor-host .cm-image-widget {
@@ -2788,14 +2788,19 @@ body.term-resizing {
   background: none;
 }
 
-/* ---- 富文本代码块：卡片 + 顶栏（左语言 / 右复制）+ 行号 ---- */
+/* ---- 富文本代码块：对齐 markview-vue 的 CodeBlock ----
+   12px 圆角卡片；顶栏 36px（左：小写语言名，可点击换语言；右：展开/收起 + 复制 图标按钮）；
+   正文上下 16px / 左右 20px 内边距，13px / 1.625，无行号；
+   超过 15 行默认折叠到 400px，点箭头展开 / 收起；复制后对勾保持 2 秒。 */
 
 .rich-editor .milkdown .milkdown-code-block {
-  margin: 18px 0;
+  position: relative;
+  margin: 16px 0;
   padding: 0;
-  border: 1px solid var(--code-border);
-  border-radius: var(--r-md);
-  background: var(--code-bg);
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  /* 语言下拉从顶栏弹出，不能被卡片裁掉 */
   overflow: visible;
 }
 
@@ -2804,124 +2809,406 @@ body.term-resizing {
   outline-offset: 1px;
 }
 
-/* 顶栏：比代码区亮一档，把操作区和正文分开 */
+/* 顶栏 */
 .rich-editor .milkdown .milkdown-code-block .tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 34px;
-  padding: 0 8px 0 12px;
-  background: color-mix(in srgb, var(--code-bg) 78%, var(--text-primary) 6%);
-  border-bottom: 1px solid var(--code-border);
-  border-radius: var(--r-md) var(--r-md) 0 0;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--mv-code-header-bg);
+  border: 1px solid var(--mv-code-border);
+  border-bottom: none;
+  border-radius: 12px 12px 0 0;
 }
 
-/* 它的工具按钮默认 opacity: 0（hover 才出现），这里改成常显 */
-.rich-editor .milkdown .milkdown-code-block .tools .language-button,
-.rich-editor .milkdown .milkdown-code-block .tools .tools-button-group button {
-  opacity: 1;
-}
-
+/* 语言名：常显、小写、12px；仍是 Crepe 的语言选择器入口 */
 .rich-editor .milkdown .milkdown-code-block .tools .language-button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 28px;
   margin: 0;
-  padding: 3px 6px;
+  padding: 0 6px;
   background: transparent;
   border: none;
-  border-radius: var(--r-sm);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
+  border-radius: 6px;
+  color: var(--mv-code-label);
+  font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
+  line-height: 1;
+  text-transform: lowercase;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  opacity: 1;
+  transition: background 100ms ease, color 100ms ease;
 }
 
 .rich-editor .milkdown .milkdown-code-block .tools .language-button:hover {
+  background: var(--mv-code-spotlight);
+  color: var(--mv-code-text);
+}
+
+/* 语言名旁的小箭头平时收起，悬停 / 展开时露出 */
+.rich-editor .milkdown .milkdown-code-block .tools .language-button .expand-icon {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.rich-editor .milkdown .milkdown-code-block .tools .language-button:hover .expand-icon,
+.rich-editor .milkdown .milkdown-code-block .tools .language-button[data-expanded="true"] .expand-icon {
+  opacity: 0.6;
+}
+
+.rich-editor .milkdown .milkdown-code-block .tools .language-button .expand-icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+}
+
+/* 语言选择器展开时，顶栏的语言名保持按下态 + 箭头转上去 */
+.rich-editor .milkdown .milkdown-code-block .tools .language-button[data-expanded="true"] {
+  background: var(--mv-code-spotlight);
+  color: var(--mv-code-text);
+}
+
+.rich-editor .milkdown .milkdown-code-block .tools .language-button[data-expanded="true"] .expand-icon svg {
+  transform: rotate(180deg);
+}
+
+/* ---- 语言选择下拉：和代码卡片同一套圆角 / 描边 / 浮层阴影 ---- */
+
+.rich-editor .milkdown .milkdown-code-block .language-picker {
+  padding-top: 6px;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .list-wrapper {
+  width: 252px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-overlay);
+  transform-origin: top left;
+  animation: mv-picker-in 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes mv-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rich-editor .milkdown .milkdown-code-block .language-picker .list-wrapper {
+    animation: none;
+  }
+}
+
+/* 搜索框：圆角凹槽，聚焦时只换描边颜色，不画焦点光圈 */
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin: 0 0 6px;
+  padding: 0 8px 0 10px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  outline: none;
+  box-shadow: none;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box:focus-within {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: none;
+  outline: none;
+}
+
+/* 焦点样式只画在外层 search-box 上：屏蔽 input 自身继承到的全局 :focus-visible 描边 / macOS 光圈，避免双圈 */
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-input:focus,
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  color: var(--text-tertiary);
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-icon .milkdown-icon,
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .clear-icon .milkdown-icon {
+  display: inline-flex;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-icon svg,
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .clear-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  caret-color: var(--accent);
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .search-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .clear-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-sm);
+  color: var(--text-tertiary);
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .search-box .clear-icon:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
 
-.rich-editor .milkdown .milkdown-code-block .tools .language-button .expand-icon {
-  display: inline-flex;
-  opacity: 0.55;
+/* 语言列表：随结果自适应高度（原来固定 410px，筛完只剩几项时留一大片空白） */
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list {
+  height: auto;
+  max-height: 288px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
 }
 
-.rich-editor .milkdown .milkdown-code-block .tools .language-button .expand-icon svg {
-  width: 13px;
-  height: 13px;
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar-track,
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar-thumb {
+  background: var(--mv-code-scrollbar);
+  border: none;
+  border-radius: 3px;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list::-webkit-scrollbar-thumb:hover {
+  background: var(--mv-code-scrollbar-hover);
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  transition: background 100ms ease, color 100ms ease;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item:hover,
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item:focus-visible {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  outline: none;
+}
+
+/* 当前语言：主色文字 + 浅主色底 + 右侧对勾 */
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item[aria-selected="true"] {
+  background: var(--row-active);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item[aria-selected="true"]:hover {
+  background: var(--surface-active);
+  color: var(--accent-ink);
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item[aria-selected="true"]::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 无匹配语言 */
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item.no-result {
+  justify-content: center;
+  min-height: 0;
+  padding: 22px 10px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+  font-weight: 400;
+  opacity: 1;
+  cursor: default;
+}
+
+.rich-editor .milkdown .milkdown-code-block .language-picker .language-list-item.no-result:hover {
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .rich-editor .milkdown .milkdown-code-block .tools .tools-button-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rich-editor .milkdown .milkdown-code-block .tools .tools-button-group button {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--code-border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-secondary);
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--mv-code-muted);
   font-family: var(--font-ui);
-  font-size: 12px;
-  font-weight: 400;
+  font-size: 0; /* 复制按钮只留图标，文案交给 title */
   line-height: 1;
+  opacity: 1;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background 100ms ease, color 100ms ease;
 }
 
 .rich-editor .milkdown .milkdown-code-block .tools .tools-button-group button:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  background: var(--mv-code-spotlight);
+  color: var(--mv-code-text);
+}
+
+.rich-editor .milkdown .milkdown-code-block .tools .tools-button-group button.is-copied {
+  color: var(--mv-code-text);
 }
 
 .rich-editor .milkdown .milkdown-code-block .tools .tools-button-group .milkdown-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.rich-editor .milkdown .milkdown-code-block .tools .tools-button-group .milkdown-icon svg {
-  width: 12px;
-  height: 12px;
+.rich-editor .milkdown .milkdown-code-block .tools .tools-button-group .milkdown-icon svg,
+.rich-editor .milkdown .milkdown-code-block .tools .tools-button-group button > svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  /* 覆盖 Crepe 给 button svg 设的 fill，lucide 图标是描边风格 */
+  fill: none;
 }
 
+/* 正文 */
 .rich-editor .milkdown .milkdown-code-block .codemirror-host {
-  padding: 9px 0 11px;
+  background: var(--mv-code-body-bg);
+  border: 1px solid var(--mv-code-border);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+}
+
+.rich-editor .milkdown .milkdown-code-block .codemirror-host.hidden {
+  display: none;
+}
+
+.rich-editor .milkdown .milkdown-code-block .cm-editor {
+  background: transparent;
+}
+
+.rich-editor .milkdown .milkdown-code-block .cm-scroller {
+  transition: max-height 0.25s ease;
+}
+
+/* 超过 15 行默认折叠：正文最高 400px，内部滚动 */
+.rich-editor .milkdown .milkdown-code-block.is-collapsed .cm-scroller {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* 正文滚动条：6px 细条（markview 的 body 滚动条） */
+.rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar-track,
+.rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--mv-code-scrollbar);
+  border: none;
+  border-radius: 3px;
+}
+
+.rich-editor .milkdown .milkdown-code-block .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: var(--mv-code-scrollbar-hover);
 }
 
 /* 代码块进入视口前 Crepe 只渲染一个 <pre> 占位，这里让它看起来仍像代码卡片 */
 .rich-editor .milkdown .milkdown-code-block .milkdown-code-block-placeholder {
   margin: 0;
-  padding: 14px 16px;
-  background: transparent;
-  color: var(--text-primary);
+  padding: 16px 20px;
+  background: var(--mv-code-body-bg);
+  border: 1px solid var(--mv-code-border);
+  border-radius: 12px;
+  color: var(--mv-code-text);
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.65;
-  white-space: pre-wrap;
+  line-height: 1.625;
+  white-space: pre;
   overflow-x: auto;
-}
-
-/* 行号和代码之间留一点呼吸 */
-.rich-editor .milkdown .milkdown-code-block .cm-gutters {
-  padding-right: 10px;
-}
-
-/* 折叠箭头在代码块里没有意义（Crepe 自带的 foldGutter） */
-.rich-editor .milkdown .milkdown-code-block .cm-foldGutter {
-  display: none !important;
-}
-
-.rich-editor .milkdown .milkdown-code-block .cm-editor {
-  background: transparent;
 }
 
 /* ---------- 自定义右键菜单 ---------- */

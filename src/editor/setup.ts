@@ -7,7 +7,7 @@ import { indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { markDirty, saveActive, state } from "../store";
 import { formatCommands, syncEditorFlags } from "./viewRef";
 import { syntaxHighlight } from "./syntax";
-import { typoraRendering } from "./typora";
+import { expandedCodeBlocks, typoraRendering } from "./typora";
 
 const appKeymap = keymap.of([
   {
@@ -53,6 +53,7 @@ export function createEditorState(doc: string): EditorState {
       markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
       editableCompartment.of(EditorView.editable.of(!state.readonly)),
       typoraRendering,
+      expandedCodeBlocks,
       appKeymap,
       keymap.of([...defaultKeymap, ...historyKeymap]),
       placeholder("开始写作。用 # 加空格写标题，光标移开就会渲染。"),

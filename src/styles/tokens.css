@@ -61,6 +61,28 @@
   --syn-type: #4a5b8c;
   --syn-punct: #5d6260;
 
+  /* 代码块卡片 + 块内语法配色：对齐 markview-vue 的 CodeBlock（浅色 github-light 取值）。
+     仅代码块使用，不影响全局的 --syn-* 色板。 */
+  --mv-code-header-bg: #f0f0f2;
+  --mv-code-body-bg: rgba(17, 17, 51, 0.02);
+  --mv-code-border: #e5e5e5;
+  --mv-code-label: #404040;
+  --mv-code-muted: #737373;
+  --mv-code-spotlight: #f5f5f5;
+  --mv-code-text: #171717;
+  --mv-code-scrollbar: rgba(0, 0, 0, 0.15);
+  --mv-code-scrollbar-hover: rgba(0, 0, 0, 0.25);
+  --mv-code-syn-keyword: #d73a49;
+  --mv-code-syn-string: #032f62;
+  --mv-code-syn-number: #005cc5;
+  --mv-code-syn-comment: #6a737d;
+  --mv-code-syn-function: #6f42c1;
+  --mv-code-syn-type: #6f42c1;
+  --mv-code-syn-variable: #e36209;
+  --mv-code-syn-builtin: #005cc5;
+  --mv-code-syn-tag: #22863a;
+  --mv-code-syn-punct: #24292e;
+
   /* ---------- 终端 ANSI 16 色 ----------
      刻意不从 --accent 派生：语法色属于语义，换紫色主题时 ANSI 的 cyan 不该跟着变紫。
      旧版把 cyan 直接指向主色，导致 PowerShell 的字符串着色、git 的分支名和正文同色；
@@ -178,6 +200,27 @@
   --syn-function: #93b8dc;
   --syn-type: #adb8da;
   --syn-punct: #9aa79f;
+
+  /* 代码块卡片 + 块内语法配色：对齐 markview-vue 的 CodeBlock（深色 github-dark 取值） */
+  --mv-code-header-bg: #2c2c2e;
+  --mv-code-body-bg: #1c1c1e;
+  --mv-code-border: #3a3a3c;
+  --mv-code-label: #a3a3a3;
+  --mv-code-muted: #737373;
+  --mv-code-spotlight: #3a3a3c;
+  --mv-code-text: #e5e5e5;
+  --mv-code-scrollbar: rgba(255, 255, 255, 0.2);
+  --mv-code-scrollbar-hover: rgba(255, 255, 255, 0.3);
+  --mv-code-syn-keyword: #f97583;
+  --mv-code-syn-string: #9ecbff;
+  --mv-code-syn-number: #79b8ff;
+  --mv-code-syn-comment: #6a737d;
+  --mv-code-syn-function: #b392f0;
+  --mv-code-syn-type: #b392f0;
+  --mv-code-syn-variable: #ffab70;
+  --mv-code-syn-builtin: #79b8ff;
+  --mv-code-syn-tag: #85e89d;
+  --mv-code-syn-punct: #e1e4e8;
 
   /* 终端 ANSI 16 色（深色）：底是固定中性黑，black 必须提亮，
      否则 git diff 里的暗色标记、PowerShell 的 DarkGray 参数等于隐形 */
