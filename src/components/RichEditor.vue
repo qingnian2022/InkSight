@@ -34,6 +34,7 @@ import { activeTab, finishTabReload, isUntitledPath, markDirty, state } from "..
 import { openImageLightbox } from "../ui/imageLightbox";
 import ColorPalette from "./ColorPalette.vue";
 import TableToolbar from "./TableToolbar.vue";
+import EditorChrome from "./EditorChrome.vue";
 
 /**
  * 拖拽 / 粘贴图片：落盘进知识库。默认实现会把 blob: 写进 Markdown，
@@ -108,6 +109,8 @@ function resolveImageUrl(url: string): string {
 
 const host = ref<HTMLElement | null>(null);
 const pmView = shallowRef<EditorView | null>(null);
+// Crepe 顶栏节点：挂载后把列宽 / 大纲按钮 Teleport 进去，和格式工具处在同一行
+const topBarEl = shallowRef<HTMLElement | null>(null);
 let crepe: Crepe | null = null;
 let boundPath = "";
 let seq = 0;
@@ -316,6 +319,7 @@ async function teardown() {
   detachCaret = null;
   detachTips?.();
   detachTips = null;
+  topBarEl.value = null;
   if (!crepe) return;
   const old = crepe;
   const path = boundPath;
@@ -703,6 +707,7 @@ async function mount() {
   instance.setReadonly(state.readonly);
   crepe = instance;
   boundPath = path;
+  topBarEl.value = host.value?.querySelector<HTMLElement>(".milkdown-top-bar") ?? null;
 
   if (isReload) {
     instance.editor.action((ctx) => {
@@ -827,5 +832,8 @@ watch(
     <div v-if="scrollMask" class="editor-scroll-mask" aria-hidden="true" />
     <ColorPalette />
     <TableToolbar :view="pmView" />
+    <Teleport v-if="topBarEl" :to="topBarEl">
+      <EditorChrome />
+    </Teleport>
   </div>
 </template>

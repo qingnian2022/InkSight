@@ -10,10 +10,41 @@ import type { EditorView } from "@milkdown/prose/view";
  * - 正文滚动、窗口失焦、光标滚出可视区、或焦点落在输入框（图注等）时自动隐藏
  */
 export function attachMacCaret(view: EditorView): () => void {
+  // 必须挂在 .rich-editor 里、和顶栏处于同一个层叠上下文：
+  // body 下的 fixed 元素会越过 .main（backdrop-filter 建立的层叠上下文），反而盖住顶栏。
+  const shell = view.dom.closest<HTMLElement>(".rich-editor");
   const el = document.createElement("div");
   el.className = "ink-caret";
   el.setAttribute("aria-hidden", "true");
-  document.body.appendChild(el);
+  (shell ?? document.body).appendChild(el);
+
+  // 编辑器工具栏会弹出的浮层：任一打开时隐藏自绘光标，
+  // 避免光标浮在菜单旁边 / 上层（弹出层与正文并不共享同一个层叠上下文）。
+  const EDITOR_MENU_SELECTOR = [
+    ".top-bar-heading-dropdown",
+    ".color-palette",
+    ".wp-menu",
+    ".toolbar-more-menu",
+    ".block-menu",
+    ".ctx-menu",
+  ].join(", ");
+
+  const hasOpenEditorMenu = () => {
+    const menus = document.querySelectorAll(EDITOR_MENU_SELECTOR);
+    for (const menu of Array.from(menus)) {
+      if (!(menu instanceof HTMLElement)) continue;
+      const cs = getComputedStyle(menu);
+      if (
+        cs.display === "none" ||
+        cs.visibility === "hidden" ||
+        menu.getClientRects().length === 0
+      ) {
+        continue;
+      }
+      return true;
+    }
+    return false;
+  };
 
   let disposed = false;
   let raf = 0;
@@ -77,8 +108,8 @@ export function attachMacCaret(view: EditorView): () => void {
       lastTo = sel.to;
     };
 
-    // 有选区 / 节点选择（非文本光标）时隐藏
-    if (!focused || !sel.empty || "node" in sel) {
+    // 有选区 / 节点选择（非文本光标）/ 编辑菜单打开时隐藏
+    if (!focused || !sel.empty || "node" in sel || hasOpenEditorMenu()) {
       setVisible(false);
       syncMarks();
       return;
@@ -125,15 +156,28 @@ export function attachMacCaret(view: EditorView): () => void {
         return;
       }
     }
+    // 光标行滚到吸顶工具栏后面时直接隐藏（不能透过玻璃或从菜单上方露出来）
+    const bar = view.dom.closest(".milkdown")?.querySelector<HTMLElement>(".milkdown-top-bar");
+    if (bar) {
+      const br = bar.getBoundingClientRect();
+      if (coords.top < br.bottom - 1 && coords.bottom > br.top + 1) {
+        setVisible(false);
+        syncMarks();
+        return;
+      }
+    }
 
-    // macOS 光标比行框略短，上下留一点呼吸感，圆头更明显
-    const inset = Math.min(3, rawH * 0.1);
+    // macOS 光标比行框略短，上下留一点呼吸感，圆头更明显（高度略加长，上下保留 1.5px 内缩）
+    const inset = Math.min(1.5, rawH * 0.055);
     const top = coords.top + inset;
     const height = Math.max(6, rawH - inset * 2);
     const w = el.offsetWidth || 3;
+    // 与前面的文字留出一点点间距，避免光标紧贴上一个字
+    const gapLeft = 1;
+    const origin = (shell ?? document.body).getBoundingClientRect();
 
-    el.style.left = `${Math.round((coords.left - w / 2) * 100) / 100}px`;
-    el.style.top = `${Math.round(top * 100) / 100}px`;
+    el.style.left = `${Math.round((coords.left - origin.left - w / 2 + gapLeft) * 100) / 100}px`;
+    el.style.top = `${Math.round((top - origin.top) * 100) / 100}px`;
     el.style.height = `${Math.round(height * 100) / 100}px`;
 
     const changed =
@@ -161,9 +205,17 @@ export function attachMacCaret(view: EditorView): () => void {
   window.addEventListener("resize", schedule);
   window.addEventListener("focus", onFocusChange);
   window.addEventListener("blur", onFocusChange);
+  // 点击工具栏 / 菜单（常阻止默认事件、不改变选区）也要重新判断浮层开关状态
+  document.addEventListener("pointerdown", onFocusChange, true);
+  document.addEventListener("click", onFocusChange, true);
+  document.addEventListener("keydown", onFocusChange, true);
 
   const mo = new MutationObserver(schedule);
   mo.observe(view.dom, { subtree: true, childList: true, characterData: true });
+
+  // 浮层 / 菜单是挂在 body 或工具栏下的独立 DOM，变化时也要重新判断显隐
+  const overlayMo = new MutationObserver(schedule);
+  overlayMo.observe(document.body, { childList: true, subtree: true });
 
   let ro: ResizeObserver | null = null;
   if (typeof ResizeObserver !== "undefined") {
@@ -178,6 +230,7 @@ export function attachMacCaret(view: EditorView): () => void {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     mo.disconnect();
+    overlayMo.disconnect();
     ro?.disconnect();
     document.removeEventListener("selectionchange", onSelectionChange);
     view.dom.removeEventListener("focusin", onFocusChange);
@@ -189,6 +242,9 @@ export function attachMacCaret(view: EditorView): () => void {
     window.removeEventListener("resize", schedule);
     window.removeEventListener("focus", onFocusChange);
     window.removeEventListener("blur", onFocusChange);
+    document.removeEventListener("pointerdown", onFocusChange, true);
+    document.removeEventListener("click", onFocusChange, true);
+    document.removeEventListener("keydown", onFocusChange, true);
     el.remove();
   };
 }

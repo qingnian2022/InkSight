@@ -105,6 +105,7 @@ function pickAccent(key: (typeof ACCENT_THEMES)[number]["key"], event: MouseEven
         </button>
       </header>
 
+      <div class="settings-body">
       <section class="settings-sec">
         <h3>外观</h3>
 
@@ -197,6 +198,7 @@ function pickAccent(key: (typeof ACCENT_THEMES)[number]["key"], event: MouseEven
           <button class="settings-btn" @click="manageAccount">管理账号…</button>
         </div>
       </section>
+      </div>
     </div>
   </div>
 </template>

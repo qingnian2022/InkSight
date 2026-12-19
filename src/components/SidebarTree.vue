@@ -1,6 +1,7 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, nextTick, ref } from "vue";
+﻿<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, nextTick, ref } from "vue";
 import {
+  createDocIn,
   importInto,
   isPinned,
   movePath,
@@ -18,7 +19,55 @@ import type { FsNode } from "../types";
 import Icon from "./Icon.vue";
 
 const treeEl = ref<HTMLElement | null>(null);
+const searchEl = ref<HTMLInputElement | null>(null);
+const query = ref("");
 const focusIndex = ref(-1);
+
+/* ---------- 目录搜索：扁平遍历整棵树，自动保留命中文件及其上级目录 ---------- */
+type TreeRow = { node: FsNode; depth: number; key: string; pinnedCopy: boolean };
+
+const searchRows = computed<TreeRow[] | null>(() => {
+  const kw = query.value.trim().toLowerCase();
+  if (!kw) return null;
+  const walk = (nodes: FsNode[], depth: number): TreeRow[] => {
+    const out: TreeRow[] = [];
+    for (const node of nodes) {
+      // 置顶区是原目录的镜像，搜索只走原位置，避免同一篇文档出现两次
+      if (node.isVirtual) continue;
+      if (node.isDir) {
+        const kids = walk(node.children ?? [], depth + 1);
+        if (kids.length || node.name.toLowerCase().includes(kw)) {
+          out.push({ node, depth, key: node.path, pinnedCopy: false }, ...kids);
+        }
+      } else if (node.name.toLowerCase().includes(kw)) {
+        out.push({ node, depth, key: node.path, pinnedCopy: false });
+      }
+    }
+    return out;
+  };
+  return walk(state.tree, 0);
+});
+
+const displayRows = computed<TreeRow[]>(() => searchRows.value ?? visibleRows.value);
+
+function clearSearch() {
+  query.value = "";
+  searchEl.value?.blur();
+}
+
+function focusSearch() {
+  searchEl.value?.focus();
+  searchEl.value?.select();
+}
+
+function onGlobalKey(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    focusSearch();
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onGlobalKey));
 
 function onRow(node: FsNode) {
   // 刚结束拖拽的那次点击不当作「打开/展开」
@@ -129,7 +178,32 @@ async function onDragEnd() {
 onBeforeUnmount(() => {
   window.removeEventListener("pointermove", onDragMove);
   window.removeEventListener("pointerup", onDragEnd);
+  window.removeEventListener("keydown", onGlobalKey);
 });
+
+/* ---------- 行内快捷操作（不触发整行的展开 / 打开） ---------- */
+function openRowMenu(event: MouseEvent) {
+  const btn = event.currentTarget as HTMLElement | null;
+  const rowEl = btn?.closest<HTMLElement>(".tree-row");
+  if (!rowEl) return;
+  const r = (btn ?? rowEl).getBoundingClientRect();
+  rowEl.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: r.left,
+      clientY: r.bottom,
+    }),
+  );
+}
+
+function rowStyle(row: TreeRow) {
+  if (row.node.isVirtual || row.pinnedCopy) return undefined;
+  return {
+    paddingLeft: `${8 + row.depth * 16}px`,
+    "--depth": String(row.depth),
+  };
+}
 
 /** 分隔线挂在「置顶子树最后一行」之后：展开时是最后一个子项，折叠时是「置顶」行本身。 */
 /** 键盘导航：↑↓ 移动、→← 展开收起、Enter 打开、F2 重命名、Delete 删除 */
@@ -194,8 +268,10 @@ async function onTreeKey(event: KeyboardEvent) {
 }
 
 const rowsWithSep = computed(() => {
-  const list = visibleRows.value;
+  const list = displayRows.value;
   const rows = list.map((row) => ({ ...row, sepAfter: false }));
+  // 搜索态按命中顺序直接展示，不再硬插置顶区分隔留白
+  if (searchRows.value) return rows;
   const vIdx = rows.findIndex((r) => r.node.isVirtual);
   if (vIdx >= 0) {
     let j = vIdx + 1;
@@ -214,12 +290,14 @@ const rowsWithSep = computed(() => {
         title="我的知识库（内置数据目录），点击在资源管理器中打开"
         @click="openDataFolder"
       >
-        <Icon name="folder" :size="15" />
+        <span class="vault-avatar">
+          <Icon name="folder" :size="14" />
+        </span>
         <span>我的知识库</span>
         <Icon name="chevron" :size="12" class="chev" />
       </button>
       <span class="rail-head-spacer" />
-      <button class="tool-btn" title="新建文档 Ctrl+N" aria-label="新建文档" @click="() => newDoc()">
+      <button class="tool-btn accent" title="新建文档 Ctrl+N" aria-label="新建文档" @click="() => newDoc()">
         <Icon name="plus" :size="15" />
       </button>
       <button class="tool-btn" title="刷新目录" aria-label="刷新目录" @click="refresh">
@@ -235,6 +313,21 @@ const rowsWithSep = computed(() => {
         <Icon name="panel" :size="15" />
       </button>
     </div>
+
+    <label class="tree-search">
+      <Icon name="search" :size="13" />
+      <input
+        ref="searchEl"
+        v-model="query"
+        type="text"
+        placeholder="搜索文档…"
+        autocomplete="off"
+        spellcheck="false"
+        @keydown.esc.stop="clearSearch"
+        @keydown.down.prevent="treeEl?.focus()"
+      />
+      <kbd>⌘K</kbd>
+    </label>
 
     <div
       ref="treeEl"
@@ -258,21 +351,22 @@ const rowsWithSep = computed(() => {
             dragging: drag?.path === row.node.path,
             'drop-ok': !!drop?.ok && drop.highlight === row.node.path,
             'drop-bad': !!drop && !drop.ok && drop.highlight === row.node.path,
-            selected: row.node.path === state.activePath,
+            selected: !row.pinnedCopy && row.node.path === state.activePath,
             focused: idx === focusIndex,
             dir: row.node.isDir,
             'pin-head': row.node.isVirtual,
             'pinned-card': row.pinnedCopy,
             'has-sep': row.sepAfter,
           }"
-          :style="
-            row.node.isVirtual || row.pinnedCopy
-              ? undefined
-              : { paddingLeft: `${6 + row.depth * 16}px` }
-          "
+          :style="rowStyle(row)"
           @click="focusIndex = idx; onRow(row.node)"
           @pointerdown="onDragStart($event, row)"
         >
+          <span
+            v-if="row.depth > 0 && !row.node.isVirtual && !row.pinnedCopy"
+            class="tree-guides"
+            aria-hidden="true"
+          />
           <span
             class="twisty"
             :class="{
@@ -283,8 +377,20 @@ const rowsWithSep = computed(() => {
           >
             <Icon v-if="row.node.isDir" name="chevron-right" :size="13" />
           </span>
-          <Icon v-if="!row.node.isVirtual" :name="row.node.isDir ? 'folder' : 'file'" :size="15" />
+          <span v-if="row.node.isDir && !row.node.isVirtual" class="ico-chip">
+            <Icon name="folder" :size="14" />
+          </span>
+          <span v-else-if="row.node.isVirtual" class="pin-head-ico">
+            <Icon name="pin" :size="12" />
+          </span>
+          <span v-else class="file-ico">
+            <Icon name="file" :size="15" />
+          </span>
           <span class="label">{{ row.node.name }}</span>
+          <span
+            v-if="row.node.isDir && (row.node.children?.length ?? 0) > 0"
+            class="tree-count"
+          >{{ row.node.children?.length }}</span>
           <Icon
             v-if="!row.node.isVirtual && isPinned(row.node.path)"
             class="pin-mark"
@@ -293,13 +399,38 @@ const rowsWithSep = computed(() => {
             title="已置顶"
           />
           <span
-            v-if="row.node.path === state.activePath && state.saveState === 'dirty'"
+            v-if="!row.pinnedCopy && row.node.path === state.activePath && state.saveState === 'dirty'"
             class="pen"
             title="未保存"
           />
+          <span v-if="row.node.isDir && !row.node.isVirtual" class="row-actions">
+            <button
+              type="button"
+              title="在此新建文档"
+              aria-label="在此新建文档"
+              @click.stop="createDocIn(row.node.path)"
+            >
+              <Icon name="plus" :size="12" />
+            </button>
+            <button
+              type="button"
+              title="更多操作"
+              aria-label="更多操作"
+              @click.stop="openRowMenu($event)"
+            >
+              <Icon name="more" :size="13" />
+            </button>
+          </span>
         </div>
 
-        <div v-if="state.root && !visibleRows.length" key="__empty" class="tree-empty">
+        <div v-if="query.trim() && !rowsWithSep.length" key="__search-empty" class="tree-empty search-empty">
+          <Icon name="search" :size="20" />
+          <p>没有匹配的文档</p>
+          <span>换个关键词试试，或清除搜索查看全部目录。</span>
+          <button class="tree-empty-btn" @click="clearSearch">清除搜索</button>
+        </div>
+
+        <div v-else-if="state.root && !visibleRows.length && !query.trim()" key="__empty" class="tree-empty">
           <Icon name="file" :size="20" />
           <p>知识库还是空的</p>
           <span>右键目录树可导入已有的 Markdown 文件，或新建一篇。</span>

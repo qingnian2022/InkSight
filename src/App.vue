@@ -108,7 +108,11 @@ const SIDEBAR_W_LS = "md-rust.sidebar-width";
 const SIDEBAR_MIN = 200;
 const SIDEBAR_MAX = 560;
 
-const sidebarWidth = ref(clampSidebarWidth(Number(localStorage.getItem(SIDEBAR_W_LS)) || 0));
+const DEFAULT_SIDEBAR_W = 280;
+const storedSidebarW = Number(localStorage.getItem(SIDEBAR_W_LS));
+const sidebarWidth = ref(
+  storedSidebarW > 0 ? clampSidebarWidth(storedSidebarW) : DEFAULT_SIDEBAR_W,
+);
 let resizing = false;
 let resizeStartX = 0;
 let resizeStartW = 0;

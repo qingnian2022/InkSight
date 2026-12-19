@@ -13,6 +13,7 @@ import {
 } from "../editor/viewRef";
 import { state } from "../store";
 import { attachToolbarOverflow } from "../editor/toolbarOverflow";
+import EditorChrome from "./EditorChrome.vue";
 import Icon from "./Icon.vue";
 
 const menuOpen = ref(false);
@@ -249,6 +250,8 @@ onBeforeUnmount(() => {
       <button class="md-tb-item" title="重做 Ctrl+Shift+Z" aria-label="重做" @click="doRedo">
         <Icon name="redo" :size="20" />
       </button>
+      <span class="md-tb-divider" />
+      <EditorChrome />
     </div>
   </div>
 </template>

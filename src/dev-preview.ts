@@ -216,6 +216,112 @@ state.editorMode = "rich";
 state.charCount = 684;
 state.saveState = "dirty";
 
+// ?a=1 —— A 方案样张：嵌套目录 / 置顶 / 搜索 / 各类正文块一次看全
+if (q.get("a") === "1") {
+  const root = "D:/Notes/知识库";
+  const aDoc = `# 写作工作台
+
+把碎片记下来，再慢慢长出结构。这个知识库就是一个普通文件夹，**没有数据库**，也没有锁定格式；光标停在哪一行，哪一行才显示 \`Markdown\` 源码。
+
+写作不是表达已经想清楚的东西，而是想清楚的过程。你可以用 [卡片笔记法](${root}/写作/卡片笔记法.md) 把想法连成网，也可以随手标一个值得回看的短语，再把 ~~已经过时的旧结论~~ 划掉。
+
+## 今天的想法
+
+- **先写，再整理**：不要在写第一段的时候就想目录
+  - 先把脑子里的话全部倒出来，不评判
+  - 回头再给每一段起一个能当标题的句子
+- 引用要能追溯来源，链接比摘要更可靠。
+- 一张卡片只讲一件事，标题写成一句完整的话。
+
+### 先把入口收窄
+
+1. 每天只开一个工作台，把当天所有碎片都丢进去。
+2. 晚上花 10 分钟，把碎片拆成独立的卡片笔记。
+3. 每周回顾一次，把相关的卡片连成一篇长文。
+
+## 待办与清单
+
+- [x] 把「写作工作台」的骨架搭起来
+- [ ] 整理《卡片笔记法》的三条核心原则
+  - [x] 原子化：一张卡片只留一个想法
+  - [ ] 建立索引：给每张卡片一个明确标题
+- [ ] 把下周的三个选题排进日历
+
+> 写作不是表达已经想清楚的东西，而是想清楚的过程。
+
+> [!TIP] 发布前检查
+> 确认 version 已改、tag 已推。
+
+> [!WARNING] 注意
+> 粘贴外部 Markdown 时，全角星号与反引号包裹的加粗会被自动修正。
+
+> [!NOTE] 说明
+> 普通说明块，带一行正文。
+
+> [!FOLD] 附属资料
+> 这里是被折叠的内容，点右侧箭头收起。
+
+## 素材表
+
+| 主题 | 来源 | 状态 | 备注 |
+|---|---|---|---|
+| 卡片笔记 | 《How to Take Smart Notes》 | 在读 | 重点看第 2 章 |
+| 认知负荷 | Nielsen Norman Group | 已读 | 整理成 3 张卡片 |
+
+## 代码块
+
+\`\`\`ts
+type Note = { id: string; title: string };
+
+export function wordCount(note: Note) {
+  return note.title.trim().length;
+}
+\`\`\`
+`;
+  const file = (dir: string, name: string) => ({ name, path: `${root}/${dir}/${name}.md`, isDir: false });
+  const pinnedDoc = file("写作", "写作工作台");
+  const pinnedRead = file("读书笔记", "2026 阅读清单");
+  state.root = root;
+  state.pinned = [pinnedDoc.path, pinnedRead.path];
+  state.tree = [
+    { name: "置顶", path: "::pinned::", isDir: true, isVirtual: true, children: [pinnedDoc, pinnedRead] },
+    { name: "写作", path: `${root}/写作`, isDir: true, children: [
+      file("写作", "写作工作台"),
+      file("写作", "卡片笔记法"),
+      file("写作", "长期主义与复利"),
+      file("写作", "每日复盘"),
+    ]},
+    { name: "读书笔记", path: `${root}/读书笔记`, isDir: true, children: [
+      file("读书笔记", "2026 阅读清单"),
+      file("读书笔记", "《如何阅读一本书》摘录"),
+      file("读书笔记", "认知负荷与写作"),
+    ]},
+    { name: "项目", path: `${root}/项目`, isDir: true, children: [
+      { name: "设计系统", path: `${root}/项目/设计系统`, isDir: true, children: [
+        file("项目/设计系统", "色彩与材质规范"),
+        file("项目/设计系统", "组件清单"),
+      ]},
+      file("项目", "Inksight 迭代日志"),
+    ]},
+    { name: "灵感收集", path: `${root}/灵感收集`, isDir: true, children: [file("灵感收集", "碎片想法")] },
+    { name: "归档", path: `${root}/归档`, isDir: true, children: [file("归档", "旧版笔记")] },
+  ];
+  state.expanded = new Set([
+    "::pinned::",
+    `${root}/写作`,
+    `${root}/读书笔记`,
+    `${root}/项目`,
+    `${root}/项目/设计系统`,
+  ]);
+  state.tabs = [
+    { path: pinnedDoc.path, name: "写作工作台", content: aDoc, dirty: false, base: aDoc },
+    { path: pinnedRead.path, name: "2026 阅读清单", content: "# 2026 阅读清单\n", dirty: false },
+  ];
+  state.activePath = pinnedDoc.path;
+  state.saveState = "saved";
+  state.charCount = aDoc.replace(/\s+/g, "").length;
+}
+
 // ?quotedoc=1 —— 含 `> > 嵌套引用` 的文档，验证打开即拍平
 if (q.get("quotedoc") === "1") {
   const md = ["# 引用用例", "", "> 外层引用", ">", "> > 内层引用", "> > 内层第二行", "", "收尾段落。", ""].join("\n");

@@ -3,7 +3,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { activate, closeTab, newDoc, state } from "../store";
 import { slideTabIndicator } from "../ui/motion";
-import WidthPicker from "./WidthPicker.vue";
 import Icon from "./Icon.vue";
 
 /* ---------- 激活标签指示条：anime.js 弹簧滑动（和样式预览同一套：left / width，900ms spring） ---------- */
@@ -238,18 +237,5 @@ function onBarDoubleClick(event: MouseEvent) {
       :style="{ width: `${thumbW}px`, transform: `translateX(${thumbX}px)` }"
       @pointerdown="onThumbDown"
     />
-
-    <div class="tabbar-actions">
-      <WidthPicker />
-      <button
-        class="tool-btn"
-        :aria-pressed="state.outlineOpen"
-        title="大纲 Ctrl+Shift+O"
-        aria-label="大纲"
-        @click="state.outlineOpen = !state.outlineOpen"
-      >
-        <Icon name="outline" :size="15" />
-      </button>
-    </div>
   </div>
 </template>

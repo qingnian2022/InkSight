@@ -22,6 +22,22 @@ const spring = () => createSpring({ stiffness: 240, damping: 22 });
 
 let entrancePlayed = false;
 
+const ENTRANCE_ITEMS =
+  ".titlebar, .act-rail, .sidebar, .main, .statusbar, .titlebar-controls > *, .rich-editor .milkdown .ProseMirror > *, .editor-host .cm-line";
+
+/**
+ * 清掉入场动画留在元素上的内联 transform / opacity。
+ * anime.js 动画结束后会把 `transform: translateY(0px)` 留在行内样式里，
+ * 而 transform（以及 backdrop-filter）会给 position: fixed 的后代新建包含块，
+ * 导致浮层坐标被二次偏移（例如列宽菜单飞到屏幕外点不到）。
+ */
+function clearEntranceStyles() {
+  for (const el of document.querySelectorAll<HTMLElement>(ENTRANCE_ITEMS)) {
+    el.style.removeProperty("transform");
+    el.style.removeProperty("opacity");
+  }
+}
+
 /** 启动入场：各分区依次滑入，正文段落交错上浮 */
 export function playEntrance() {
   if (entrancePlayed || reducedMotion()) return;
@@ -35,17 +51,21 @@ export function playEntrance() {
       if (el) utils.set(el, { opacity: 1, x: 0, y: 0 });
     }
     for (const el of document.querySelectorAll<HTMLElement>(
-      ".titlebar-controls > *, .tabbar-actions > *, .rich-editor .milkdown .ProseMirror > *, .editor-host .cm-line",
+      ".titlebar-controls > *, .rich-editor .milkdown .ProseMirror > *, .editor-host .cm-line",
     )) {
       utils.set(el, { opacity: 1, y: 0 });
     }
+    clearEntranceStyles();
   }
 }
 
 function runEntrance() {
   const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
 
-  const tl = createTimeline({ defaults: { ease: "out(3)" } });
+  const tl = createTimeline({
+    defaults: { ease: "out(3)" },
+    onComplete: () => clearEntranceStyles(),
+  });
 
   const titlebar = q(".titlebar");
   if (titlebar) {
@@ -78,9 +98,7 @@ function runEntrance() {
   }
 
   // 标题栏里的控件按钮错落弹出
-  const controls = document.querySelectorAll<HTMLElement>(
-    ".titlebar-controls > *:not(.win-btns), .tabbar-actions > *",
-  );
+  const controls = document.querySelectorAll<HTMLElement>(".titlebar-controls > *:not(.win-btns)");
   if (controls.length) {
     utils.set(controls, { opacity: 0, y: -6 });
     tl.add(controls, { opacity: 1, y: 0, duration: 420, delay: stagger(36) }, 240);
@@ -183,6 +201,12 @@ export function playSidebarToggle(expanding: boolean) {
     duration: 520,
     ease: expanding ? spring() : "out(3)",
     delay: stagger(30),
+    onComplete: () => {
+      for (const el of parts) {
+        el.style.removeProperty("transform");
+        el.style.removeProperty("opacity");
+      }
+    },
   });
 }
 
