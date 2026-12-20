@@ -4,6 +4,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { activate, closeTab, newDoc, state } from "../store";
 import { slideTabIndicator } from "../ui/motion";
 import Icon from "./Icon.vue";
+import SidebarGlyph from "./SidebarGlyph.vue";
 
 /* ---------- 激活标签指示条：anime.js 弹簧滑动（和样式预览同一套：left / width，900ms spring） ---------- */
 const indicatorEl = ref<HTMLElement | null>(null);
@@ -195,12 +196,12 @@ function onBarDoubleClick(event: MouseEvent) {
   >
     <button
       v-if="state.railCollapsed"
-      class="tool-btn rail-toggle"
-      title="展开目录 Ctrl+\"
-      aria-label="展开目录"
+      class="tool-btn rail-toggle sidebar-collapse-btn"
+      title="展开侧栏 Ctrl+\"
+      aria-label="展开侧栏"
       @click="state.railCollapsed = false"
     >
-      <Icon name="panel" :size="15" />
+      <SidebarGlyph :collapsed="true" :size="15" />
     </button>
 
     <div ref="trackEl" class="tabbar-track">

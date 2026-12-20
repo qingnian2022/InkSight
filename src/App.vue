@@ -3,7 +3,6 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { playDocEnter, playEntrance, playSidebarToggle } from "./ui/motion";
 import ContextMenu from "./components/ContextMenu.vue";
-import ActivityRail from "./components/ActivityRail.vue";
 import FilesSidebar from "./components/FilesSidebar.vue";
 import ModulePanel from "./components/ModulePanel.vue";
 import ModuleStage from "./components/ModuleStage.vue";
@@ -12,7 +11,7 @@ import SheetDialog from "./components/SheetDialog.vue";
 import { openLocalSheet } from "./sheet";
 import SecretsPage from "./components/SecretsPage.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
-import { railVisible, visibleModules, featureOn } from "./settings";
+import { visibleModules, featureOn } from "./settings";
 import TerminalDock from "./components/TerminalDock.vue";
 import TerminalSidebar from "./components/TerminalSidebar.vue";
 import EditorPane from "./components/EditorPane.vue";
@@ -108,7 +107,7 @@ const SIDEBAR_W_LS = "md-rust.sidebar-width";
 const SIDEBAR_MIN = 200;
 const SIDEBAR_MAX = 560;
 
-const DEFAULT_SIDEBAR_W = 280;
+const DEFAULT_SIDEBAR_W = 272;
 const storedSidebarW = Number(localStorage.getItem(SIDEBAR_W_LS));
 const sidebarWidth = ref(
   storedSidebarW > 0 ? clampSidebarWidth(storedSidebarW) : DEFAULT_SIDEBAR_W,
@@ -788,10 +787,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app" :class="{ 'rail-collapsed': state.railCollapsed, 'no-rail': !railVisible, 'no-sidebar': state.module === 'secrets' }">
+  <div class="app" :class="{ 'rail-collapsed': state.railCollapsed, 'no-sidebar': state.module === 'secrets' }">
     <TitleBar />
     <div class="app-body">
-      <ActivityRail />
       <SidebarTree v-if="state.module === 'notes'" />
       <TerminalSidebar v-else-if="state.module === 'terminal'" />
       <FilesSidebar v-else-if="state.module === 'files'" />

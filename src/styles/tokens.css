@@ -163,12 +163,11 @@
   --dur-press: 120ms;
   --dur-pop: 260ms;
 
-  --rail-w: 280px;
-  --act-w: 44px;
-  --titlebar-h: 38px;
-  --tabbar-h: 46px;
+  --rail-w: 272px;
+  --titlebar-h: 46px;
+  --tabbar-h: 44px;
   --toolbar-h: 46px;
-  --statusbar-h: 30px;
+  --statusbar-h: 29px;
 
   /* 正文列宽：由工具栏的「列宽」选择器改写（640 / 720 / 860 / 100%） */
   --ed-max: 720px;

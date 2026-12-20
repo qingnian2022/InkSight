@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setAutoSave, state } from "../store";
 import { openSettings } from "../settings";
 import { pulse } from "../ui/motion";
+import ActivityRail from "./ActivityRail.vue";
 import Icon from "./Icon.vue";
 
 /** 自动保存开关：切换后让滑块弹一下（anime.js spring） */
@@ -67,6 +68,8 @@ onBeforeUnmount(() => {
       <img class="titlebar-logo" src="/app-icon.png" alt="" draggable="false" />
       <span class="titlebar-title" data-tauri-drag-region>Inksight</span>
     </div>
+
+    <ActivityRail />
 
     <div class="titlebar-controls">
       <button class="account-btn" title="设置" aria-label="设置" @click="onSettingsClick">

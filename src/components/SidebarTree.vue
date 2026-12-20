@@ -17,6 +17,7 @@ import {
 } from "../store";
 import type { FsNode } from "../types";
 import Icon from "./Icon.vue";
+import SidebarGlyph from "./SidebarGlyph.vue";
 
 const treeEl = ref<HTMLElement | null>(null);
 const searchEl = ref<HTMLInputElement | null>(null);
@@ -304,13 +305,13 @@ const rowsWithSep = computed(() => {
         <Icon name="refresh" :size="15" />
       </button>
       <button
-        class="tool-btn"
+        class="tool-btn sidebar-collapse-btn"
         :aria-pressed="state.railCollapsed"
-        title="折叠目录树 Ctrl+\"
-        aria-label="折叠目录树"
+        title="收起侧栏 Ctrl+\"
+        aria-label="收起侧栏"
         @click="state.railCollapsed = !state.railCollapsed"
       >
-        <Icon name="panel" :size="15" />
+        <SidebarGlyph :size="16" />
       </button>
     </div>
 

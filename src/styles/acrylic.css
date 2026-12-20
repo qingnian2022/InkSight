@@ -32,7 +32,6 @@ html.acrylic-on body {
 
 /* ---------- 2. 玻璃材质通用 ---------- */
 .titlebar,
-.act-rail,
 .sidebar,
 .statusbar,
 .tabbar,
@@ -49,8 +48,10 @@ html.acrylic-on body {
 }
 
 .act-rail {
-  background: var(--surface-sunken);
-  border-right: 1px solid var(--border);
+  background: transparent;
+  border-right: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .sidebar {
@@ -135,14 +136,14 @@ html.acrylic-on body {
   left: 0;
   top: 50%;
   width: 0;
-  height: 32px;
+  height: 33px;
   transform: translateY(-50%);
   border-radius: 10px;
-  background: var(--overlay-bg);
-  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--surface-solid) 76%, transparent);
+  border: 1px solid var(--border);
   box-shadow:
-    0 6px 16px -8px rgba(20, 23, 30, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 6px 14px -10px rgba(30, 25, 20, 0.38);
   pointer-events: none;
   z-index: 0;
   opacity: 0;
@@ -177,7 +178,7 @@ html.acrylic-on body {
   border-color: transparent;
   box-shadow: none;
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* 顶部操作工具栏 / 编辑器顶栏：必须实色纸面（不能透），正文滚动时从下面穿过不能被看到 */
@@ -196,15 +197,11 @@ html.acrylic-on body {
   border-bottom: 1px solid var(--border);
 }
 
-/* 活动栏选中项：单色 signal 橙柔光 + 左侧细条 */
+/* 顶栏模块导航选中项：单色 signal 橙柔光 */
 .act-btn.on {
   background: var(--accent-soft);
   color: var(--accent-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
-}
-
-.act-btn.on::before {
-  border-radius: 2px;
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 /* 自动保存开关：单色信号橙（去掉旧版月亮渐变） */
@@ -830,11 +827,11 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
 /* 外壳：保持原有全宽占位，只做悬浮玻璃化 */
 .rich-editor .milkdown .milkdown-top-bar,
 .md-toolbar {
-  height: 48px;
+  height: 46px;
   margin: 8px 8px 0;
-  padding: 0 7px;
+  padding: 0 8px;
   border-bottom: none;
-  border-radius: 17px;
+  border-radius: 14px;
   background:
     linear-gradient(
       180deg,

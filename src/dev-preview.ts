@@ -2091,7 +2091,14 @@ if (q.has("pinstyle")) {
 if (q.has("pinreal")) {
   setTimeout(async () => {
     const m = await import("./store");
-    const dirs = m.state.tree.filter((n) => n.isDir && !n.isVirtual).slice(0, 2);
+    let dirs = m.state.tree.filter((n) => n.isDir && !n.isVirtual).slice(0, 2);
+    // 预览数据只有一个根目录时，补一张示例卡片，方便看两列置顶卡效果
+    if (dirs.length === 1) {
+      dirs = [
+        dirs[0],
+        { ...dirs[0], name: "读书笔记", path: "__pinned_demo_reading__", children: [], isVirtual: false },
+      ];
+    }
     const virtual = {
       name: "置顶",
       path: "__pinned__",
@@ -2132,6 +2139,15 @@ if (q.has("focuscheck")) {
     const cs = getComputedStyle(row);
     document.title = `FOCUS mouse=${mouseOutline}/${cs.outlineStyle}/${cs.outlineColor} kb=${kbOutline} active=${document.activeElement?.className || document.activeElement?.tagName} treeFV=${tree.matches(":focus-visible")}`;
   }, 2600);
+}
+
+// ?railcollapsed=1 —— 预览侧栏收起态（顶栏按钮方向 / 标签栏展开按钮）
+if (q.has("railcollapsed")) {
+  setTimeout(async () => {
+    const m = await import("./store");
+    m.state.railCollapsed = true;
+    document.title = "RAIL collapsed";
+  }, 1000);
 }
 
 // ?dragdemo=1 —— 模拟拖拽悬停在文件夹上，检查高亮
