@@ -199,7 +199,16 @@ function openRowMenu(event: MouseEvent) {
 }
 
 function rowStyle(row: TreeRow) {
-  if (row.node.isVirtual || row.pinnedCopy) return undefined;
+  if (row.node.isVirtual) return undefined;
+  if (row.pinnedCopy) {
+    // 置顶区顶层条目不再缩进；展开置顶文件夹时，它的子项按层级缩进
+    if (row.depth <= 1) return undefined;
+    const depth = row.depth - 1;
+    return {
+      paddingLeft: `${8 + depth * 16}px`,
+      "--depth": String(depth),
+    };
+  }
   return {
     paddingLeft: `${8 + row.depth * 16}px`,
     "--depth": String(row.depth),
@@ -356,7 +365,7 @@ const rowsWithSep = computed(() => {
             focused: idx === focusIndex,
             dir: row.node.isDir,
             'pin-head': row.node.isVirtual,
-            'pinned-card': row.pinnedCopy,
+            'pinned-card': row.pinnedCopy && row.depth === 1,
             'has-sep': row.sepAfter,
           }"
           :style="rowStyle(row)"
@@ -376,13 +385,13 @@ const rowsWithSep = computed(() => {
             }"
             @click.stop="row.node.isDir && toggleExpand(row.node.path)"
           >
-            <Icon v-if="row.node.isDir" name="chevron-right" :size="13" />
+            <Icon v-if="row.node.isDir" name="chevron-right" :size="18" />
           </span>
           <span v-if="row.node.isDir && !row.node.isVirtual" class="ico-chip">
             <Icon name="folder" :size="14" />
           </span>
           <span v-else-if="row.node.isVirtual" class="pin-head-ico">
-            <Icon name="pin" :size="12" />
+            <Icon name="pin" :size="14" />
           </span>
           <span v-else class="file-ico">
             <Icon name="file" :size="15" />
@@ -396,7 +405,7 @@ const rowsWithSep = computed(() => {
             v-if="!row.node.isVirtual && isPinned(row.node.path)"
             class="pin-mark"
             name="pin"
-            :size="11"
+            :size="13"
             title="已置顶"
           />
           <span

@@ -23,7 +23,7 @@ const shapes: Record<string, string> = {
   swap: '<path d="M4 8h13m0 0l-3.2-3.2M17 8l-3.2 3.2"/><path d="M20 16H7m0 0l3.2-3.2M7 16l3.2 3.2"/>',
   alert:
     '<path d="M12 3.8L21 20H3L12 3.8z"/><path d="M12 9.6v4.2"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor" stroke="none"/>',
-  pin: '<path d="M9.6 2.4l4 4-1.6 1.6-1-.3-2.4 2.4.3 1.9-1 1-3.9-3.9 1-1 1.9.3L10 6.2l-.3-1z"/><path d="M7.6 8.4l-3 3"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
   refresh: '<path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M21 4v5h-5"/>',
   sync: '<path d="M21 12a9 9 0 0 0-9-9 9.7 9.7 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.7 9.7 0 0 0 6.7-2.7L21 16"/><path d="M16 16h5v5"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',

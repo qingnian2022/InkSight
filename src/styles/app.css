@@ -7686,8 +7686,8 @@ button.sync-host:hover {
 
 /* 折叠箭头 */
 .tree-row .twisty {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   display: grid;
   place-items: center;
   flex: none;
@@ -7842,38 +7842,33 @@ button.sync-host:hover {
 /* 置顶分组（方案 A：淡橙玻璃卡片 + 底部发丝分隔）
    标题不再画通栏横线，由置顶区底部的一条渐隐细线负责与下方目录树分区。 */
 .tree-row.pin-head {
-  height: 30px;
-  margin: 2px 0 6px;
+  height: 28px;
+  margin: 4px 0 6px;
   padding: 0 4px;
-  gap: 7px;
-  border-radius: 7px;
-  color: var(--text-tertiary);
+  gap: 6px;
+  border-radius: 8px;
+  color: var(--text-secondary);
   font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .tree-row.pin-head:hover {
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .tree-row.pin-head .twisty {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   opacity: 0.62;
   cursor: pointer;
 }
 
-.tree-row.pin-head .twisty svg {
-  width: 10px;
-  height: 10px;
-}
-
 .tree-row.pin-head .pin-head-ico {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
   color: var(--accent-ink);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
@@ -7882,10 +7877,10 @@ button.sync-host:hover {
 
 .tree-row.pin-head .label {
   flex: none;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-tertiary);
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
 }
 
 .tree-row.pin-head .tree-count {
@@ -7894,36 +7889,35 @@ button.sync-host:hover {
   padding: 0 4px;
   margin-left: 1px;
   font-size: 10px;
-  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
-  color: var(--text-tertiary);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .tree-row.pin-head::after {
   display: none;
 }
 
-/* 置顶项：与普通树行同宽同圆角，淡橙玻璃卡片，不再向右缩进 */
+/* 置顶项：统一的暖调玻璃列表行，文件与文件夹同宽同高、图标对齐 */
 .tree-row.pinned-card {
-  display: inline-flex;
-  width: calc(50% - 5px);
-  height: 38px;
-  margin: 0 4px 8px 0;
-  padding: 0 7px;
-  gap: 5px;
-  border-radius: 11px;
+  display: flex;
+  width: 100%;
+  height: 34px;
+  margin: 0 0 3px;
+  padding: 0 8px 0 7px;
+  gap: 6px;
+  border-radius: 10px;
   vertical-align: top;
-  border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--border));
-  background: color-mix(in srgb, var(--accent) 4%, color-mix(in srgb, var(--surface-solid) 54%, transparent));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 1px 2px rgba(20, 20, 20, 0.035);
-  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  border: 0;
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  box-shadow: none;
+  transition: background 160ms ease, box-shadow 160ms ease;
 }
 
 :root[data-theme="dark"] .tree-row.pinned-card {
-  background: color-mix(in srgb, var(--accent) 3%, rgba(205, 208, 213, 0.045));
-  border-color: color-mix(in srgb, var(--accent) 8%, var(--border));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: color-mix(in srgb, var(--accent) 5%, rgba(205, 208, 213, 0.035));
+  border: 0;
+  box-shadow: none;
 }
 
 .tree-row.pinned-card::before {
@@ -7931,61 +7925,46 @@ button.sync-host:hover {
 }
 
 .tree-row.pinned-card:hover {
-  background: color-mix(in srgb, var(--accent) 7%, color-mix(in srgb, var(--surface-solid) 72%, transparent));
-  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 6px 14px -10px color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 :root[data-theme="dark"] .tree-row.pinned-card:hover {
-  background: color-mix(in srgb, var(--accent) 7%, rgba(205, 208, 213, 0.058));
-  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--accent) 10%, rgba(205, 208, 213, 0.055));
+  border: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .tree-row.pinned-card .twisty {
-  width: 14px;
-  height: 14px;
-  opacity: 0.6;
-}
-
-/* 置顶文件没有子项，占位的隐藏 twisty 会白白吃掉 21px 文件名宽度 */
-.tree-row.pinned-card:not(.dir) .twisty {
-  display: none;
-}
-
-/* 置顶文件夹保留两列，置顶文件占满整行，长文件名有足够显示宽度 */
-.tree-row.pinned-card:not(.dir) {
-  width: 100%;
-  margin-right: 0;
+  width: 18px;
+  height: 18px;
+  opacity: 0.58;
+  color: var(--text-tertiary);
 }
 
 .tree-row.pinned-card:hover .twisty {
   opacity: 0.9;
-}
-
-.tree-row.pinned-card .file-ico {
-  width: 20px;
-  height: 20px;
-  color: var(--text-secondary);
-  opacity: 0.78;
-  transition: color 160ms ease, opacity 160ms ease;
-}
-
-.tree-row.pinned-card:hover .file-ico {
   color: var(--accent-ink);
-  opacity: 1;
 }
 
-.tree-row.pinned-card .ico-chip {
+.tree-row.pinned-card .ico-chip,
+.tree-row.pinned-card .file-ico {
   width: 22px;
   height: 22px;
   border-radius: 7px;
   flex: none;
   color: var(--accent-ink);
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+  opacity: 1;
+  transition: background 160ms ease, box-shadow 160ms ease;
+}
+
+.tree-row.pinned-card:hover .ico-chip,
+.tree-row.pinned-card:hover .file-ico {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .tree-row.pinned-card .label {
@@ -7993,8 +7972,8 @@ button.sync-host:hover {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12.2px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--text-primary);
   letter-spacing: 0;
 }
@@ -8007,7 +7986,7 @@ button.sync-host:hover {
 
 /* 置顶区与下方目录树：留白 + 卡片间距分隔 */
 .tree-row.pinned-card.has-sep {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .tree-row.pinned-card.has-sep::after {
@@ -8037,14 +8016,8 @@ button.sync-host:hover {
   top: 50%;
   transform: translateY(-50%);
   display: flex;
-  gap: 1px;
+  gap: 2px;
   padding: 2px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--surface-solid) 82%, transparent);
-  border: 1px solid var(--border);
-  box-shadow: var(--glass-shadow-sm, 0 8px 22px -16px rgba(20, 20, 20, 0.15));
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 120ms ease;
@@ -8061,13 +8034,26 @@ button.sync-host:hover {
   height: 20px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--text-tertiary);
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .row-actions button:hover {
-  background: var(--accent-soft);
+  background: rgba(28, 32, 40, 0.1);
   color: var(--accent-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(10px) saturate(165%);
+  backdrop-filter: blur(10px) saturate(165%);
+}
+
+:root[data-theme="dark"] .row-actions button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
 }
 
 .tree-row .pen {
