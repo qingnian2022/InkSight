@@ -25,7 +25,7 @@ docs/*
 *.njsproj
 *.sln
 *.sw?
-./style-preview
+style-preview
 
 # 签名私钥（updater）绝不能进仓库
 *.key

@@ -10,6 +10,7 @@ import {
   refitAll,
   setActive,
   setHeight,
+  setTerminalSurfaceMode,
   termStore,
   toggleDock,
 } from "../terminal";
@@ -27,14 +28,17 @@ const active = computed(
 );
 const activeTitle = computed(() => active.value?.title ?? "终端");
 
-// 铺满主区时尺寸变化最大（240px → 整块），补一次重算并接回焦点
+// 铺满主区时尺寸变化最大（240px → 整块），补一次重算并接回焦点；
+// 同时切换终端字号：主区 13px，底部 Dock 12px
 watch(
   () => props.full,
   (full) => {
+    setTerminalSurfaceMode(!!full);
     if (!full) return;
     refitAll();
     if (termStore.activeId) setActive(termStore.activeId);
   },
+  { immediate: true },
 );
 
 /** 每个会话一个宿主 div；xterm 由 terminal.ts 挂进来，组件只管 DOM 位置。 */
@@ -78,49 +82,112 @@ onBeforeUnmount(stopResize);
   >
     <div v-if="!props.full" class="term-resize" title="拖拽调整终端高度" @pointerdown="startResize" />
 
-    <header class="term-head">
+    <header class="term-head" :class="{ 'full-head': props.full, 'dock-head': !props.full }">
       <!-- 侧栏收起时退回标签形态：否则没有地方切会话 -->
       <template v-if="props.full && !state.railCollapsed">
-        <span class="term-dot" :class="{ dead: !active?.alive }" />
-        <span class="term-current">{{ activeTitle }}</span>
-        <span class="term-meta">本地 · Windows PowerShell</span>
+        <div class="term-toolgroup term-identity">
+          <span class="term-ico-chip">
+            <Icon name="terminal" :size="14" />
+          </span>
+          <span class="term-current">{{ activeTitle }}</span>
+        </div>
+        <span class="term-divider" />
+        <div class="term-toolgroup term-meta-group">
+          <span class="term-pill">本地</span>
+          <span class="term-meta">Windows PowerShell</span>
+          <span class="term-status" :class="{ dead: !active?.alive }">
+            <i />
+            {{ active ? (active.alive ? "运行中" : "已退出") : "未启动" }}
+          </span>
+        </div>
         <span class="term-gap" />
-        <button
-          class="tool-btn"
-          title="新建终端 Ctrl+Shift+`"
-          aria-label="新建终端"
-          @click="newSession()"
-        >
-          <Icon name="plus" :size="14" />
-        </button>
-        <button
-          class="tool-btn"
-          title="清屏（等同于终端里 Ctrl+L）"
-          aria-label="清屏"
-          :disabled="!active"
-          @click="clearActive"
-        >
-          <Icon name="refresh" :size="14" />
-        </button>
-        <button
-          class="tool-btn"
-          title="关闭当前会话"
-          aria-label="关闭当前会话"
-          :disabled="!active"
-          @click="closeSession(termStore.activeId)"
-        >
-          <Icon name="close" :size="14" />
-        </button>
+        <span class="term-divider term-actions-divider" />
+        <div class="term-toolgroup term-actions">
+          <button
+            class="tool-btn"
+            title="新建终端 Ctrl+Shift+`"
+            aria-label="新建终端"
+            @click="newSession()"
+          >
+            <Icon name="plus" :size="14" />
+          </button>
+          <button
+            class="tool-btn"
+            title="清屏（等同于终端里 Ctrl+L）"
+            aria-label="清屏"
+            :disabled="!active"
+            @click="clearActive"
+          >
+            <Icon name="refresh" :size="14" />
+          </button>
+          <button
+            class="tool-btn danger"
+            title="关闭当前会话"
+            aria-label="关闭当前会话"
+            :disabled="!active"
+            @click="closeSession(termStore.activeId)"
+          >
+            <Icon name="close" :size="14" />
+          </button>
+        </div>
+      </template>
+
+      <template v-else-if="props.full">
+        <div class="term-toolgroup term-identity">
+          <span class="term-ico-chip">
+            <Icon name="terminal" :size="14" />
+          </span>
+          <span class="term-current">终端</span>
+        </div>
+        <span class="term-divider" />
+        <div class="term-tabs">
+          <button
+            v-for="s in termStore.sessions"
+            :key="s.id"
+            class="term-tab"
+            :class="{ on: s.id === termStore.activeId, dead: !s.alive }"
+            :title="s.alive ? s.title : `${s.title}（进程已退出）`"
+            @click="setActive(s.id)"
+          >
+            <span class="term-dot" :class="{ dead: !s.alive }" />
+            <span class="term-name">{{ s.title }}</span>
+            <span class="term-x" role="button" aria-label="关闭终端" @click.stop="closeSession(s.id)">
+              <Icon name="close" :size="10" />
+            </span>
+          </button>
+        </div>
+        <span class="term-divider term-actions-divider" />
+        <div class="term-toolgroup term-actions">
+          <button
+            class="tool-btn"
+            title="新建终端 Ctrl+Shift+`"
+            aria-label="新建终端"
+            @click="newSession()"
+          >
+            <Icon name="plus" :size="14" />
+          </button>
+          <button
+            class="tool-btn"
+            title="收起终端 Ctrl+`"
+            aria-label="收起终端"
+            @click="toggleDock"
+          >
+            <Icon name="chevron" :size="14" />
+          </button>
+        </div>
       </template>
 
       <template v-else>
+        <span class="term-ico-chip small">
+          <Icon name="terminal" :size="13" />
+        </span>
         <span class="term-title">终端</span>
         <div class="term-tabs">
           <button
             v-for="s in termStore.sessions"
             :key="s.id"
             class="term-tab"
-            :class="{ on: s.id === termStore.activeId }"
+            :class="{ on: s.id === termStore.activeId, dead: !s.alive }"
             :title="s.alive ? s.title : `${s.title}（进程已退出）`"
             @click="setActive(s.id)"
           >
@@ -156,8 +223,9 @@ onBeforeUnmount(stopResize);
         v-show="s.id === termStore.activeId"
         :key="s.id"
         class="term-pane"
-        :ref="(el) => bindHost(s.id, el)"
-      />
+      >
+        <div class="term-host" :ref="(el) => bindHost(s.id, el)" />
+      </div>
       <div v-if="!termStore.sessions.length" class="term-empty">
         <Icon name="terminal" :size="24" />
         <p :class="{ error: !!termStore.error }">

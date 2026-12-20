@@ -25,12 +25,15 @@ function onRenameBlur(id: number, event: FocusEvent) {
 </script>
 
 <template>
-  <aside class="sidebar" aria-label="终端会话">
+  <aside class="sidebar term-sidebar" aria-label="终端会话">
     <div class="rail-head">
-      <span class="mp-title">终端</span>
+      <span class="term-side-ico">
+        <Icon name="terminal" :size="13" />
+      </span>
+      <span class="rail-title">终端</span>
       <span class="rail-head-spacer" />
       <button
-        class="tool-btn"
+        class="tool-btn accent"
         title="新建终端 Ctrl+Shift+`"
         aria-label="新建终端"
         @click="newSession()"
@@ -40,11 +43,15 @@ function onRenameBlur(id: number, event: FocusEvent) {
     </div>
 
     <div class="term-list">
+      <div v-if="termStore.sessions.length" class="term-group">
+        <span>会话</span>
+        <span class="term-count">{{ termStore.sessions.length }}</span>
+      </div>
       <div
         v-for="s in termStore.sessions"
         :key="s.id"
-        class="term-row"
-        :class="{ on: s.id === termStore.activeId }"
+        class="term-row term-session-row"
+        :class="{ on: s.id === termStore.activeId, dead: !s.alive }"
         role="button"
         tabindex="0"
         :data-term-id="s.id"
@@ -54,7 +61,10 @@ function onRenameBlur(id: number, event: FocusEvent) {
         @keydown.enter="setActive(s.id)"
         @keydown.f2.prevent="beginRename(s.id)"
       >
-        <span class="term-dot" :class="{ dead: !s.alive }" />
+        <span class="term-ico">
+          <Icon name="terminal" :size="13" />
+          <i class="live" :class="{ dead: !s.alive }" />
+        </span>
         <input
           v-if="termStore.renamingId === s.id"
           :ref="focusRename"
@@ -85,6 +95,6 @@ function onRenameBlur(id: number, event: FocusEvent) {
       </div>
     </div>
 
-    <div class="rail-footer">Ctrl+` 回到笔记</div>
+    <div class="rail-footer"><kbd>Ctrl+`</kbd> 回到笔记</div>
   </aside>
 </template>

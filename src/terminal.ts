@@ -1,4 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal, type IDecoration, type IMarker, type ITheme } from "@xterm/xterm";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -43,9 +44,11 @@ interface Ghost {
 
 interface Instance {
   id: number;
+  host: HTMLElement;
   term: Terminal;
   fit: FitAddon;
   ro: ResizeObserver;
+  webgl: WebglAddon | null;
   /** 当前输入行的镜像。只用于算回显，不参与任何写回 */
   line: string;
   /** 镜像是否可信：出现方向键 / Tab / 未知控制符后置 false，回车或清行后恢复 */
@@ -57,6 +60,29 @@ interface Instance {
   /** PTY 是否已就绪：term_open 返回前敲的键先攒着，否则第一次输入会被丢掉 */
   ready: boolean;
   pending: string;
+  /** 自绘光标（与笔记编辑同一套 3px 圆角胶囊样式），原生光标已隐藏 */
+  caret: HTMLElement;
+  caretRaf: number;
+  caretTimer: number;
+  /** 正在输入时先保持常亮，停手后恢复呼吸闪烁 */
+  caretHold: boolean;
+}
+
+/** 终端字体：打包的 JetBrains Mono Bold，附带系统等宽与显式中文回退 */
+export const TERM_FONT_FAMILY =
+  '"JetBrains Mono", Consolas, "SF Mono", Menlo, "Courier New", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", monospace';
+
+/** 终端文字统一 700 Bold */
+const TERM_FONT_WEIGHT = 700;
+const TERM_BOLD_FONT_WEIGHT = 700;
+const TERM_FONT_SIZE_FULL = 13;
+const TERM_FONT_SIZE_DOCK = 12;
+const TERM_LINE_HEIGHT = 1.25;
+
+/** 主区 / 底部 Dock 两种形态字号不同（13 / 12），由 TerminalDock 同步 */
+let fullSurfaceMode = false;
+function currentFontSize() {
+  return fullSurfaceMode ? TERM_FONT_SIZE_FULL : TERM_FONT_SIZE_DOCK;
 }
 
 const LS_HEIGHT = "md-rust.term-height";
@@ -77,6 +103,48 @@ let listening = false;
 let seq = 0;
 let nextId = 1;
 
+/**
+ * 打包的 JetBrains Mono 通过 @font-face 异步加载：如果终端在字体就绪前已经挂载，
+ * xterm 会按回退字体量字宽。字体加载完成后强制触发一次字体栈变更与 refit，
+ * 让字形图集和单元格尺寸都切到 JetBrains Mono。
+ */
+let bundledFontWait: Promise<void> | null = null;
+function ensureBundledFont() {
+  if (bundledFontWait || typeof document === "undefined" || !document.fonts) return;
+  bundledFontWait = document.fonts
+    .load('700 13px "JetBrains Mono"')
+    .then(() => document.fonts.ready)
+    .then(() => {
+      for (const inst of instances.values()) {
+        const cur = inst.term.options.fontFamily ?? TERM_FONT_FAMILY;
+        if (!cur.includes("JetBrains Mono")) continue;
+        inst.term.options.fontFamily = `${cur}, sans-serif`;
+        inst.term.options.fontFamily = cur;
+        try {
+          inst.fit.fit();
+        } catch {
+          // 容器隐藏时尺寸为 0，跳过
+        }
+        pushSize(inst.term, inst.id);
+        syncTermChrome(inst);
+        scheduleCaret(inst);
+      }
+    })
+    .catch(() => {
+      // 字体加载失败时继续使用回退等宽字体
+    });
+}
+
+if (typeof window !== "undefined") {
+  // 窗口失焦 / 复焦时 xterm 的 textarea 不一定收到 blur/focus，统一重算一下自绘光标
+  const syncAllCarets = () => {
+    for (const inst of instances.values()) scheduleCaret(inst);
+  };
+  window.addEventListener("blur", syncAllCarets);
+  window.addEventListener("focus", syncAllCarets);
+  document.addEventListener("visibilitychange", syncAllCarets);
+}
+
 /* ---------- 主题 ---------- */
 
 function cssVar(name: string, fallback: string) {
@@ -92,12 +160,15 @@ function terminalTheme(): ITheme {
   const dark = document.documentElement.dataset.theme === "dark";
   const text = cssVar("--text-primary", dark ? "#d2d9d5" : "#1d2120");
   return {
-    // 终端透明：直接坐在主区的亚克力纸面上（见 acrylic.css 的 .term-dock）
-    background: "rgba(0, 0, 0, 0)",
+    // 注意：xterm 6 + WebGL 在 allowTransparency: true 时走「带色 alpha 纹理」路径，
+    // 粗体会被渲染成发灰偏细的假常规体；这里改用与卡片一致的实色底并关闭透明，
+    // 让 WebGL 走清晰的 alpha 字形图集，正文才能保持真正的粗体。
+    background: dark ? "#141519" : "#f8f4f3",
     foreground: text,
-    cursor: cssVar("--accent", dark ? "#84cdbd" : "#4a5050"),
+    // 原生光标透明：由 .term-caret 自绘与笔记编辑一致的 3px 圆角柔光光标
+    cursor: "rgba(0, 0, 0, 0)",
     cursorAccent: cssVar("--surface-solid", dark ? "#18191b" : "#fbfbfb"),
-    selectionBackground: dark ? "rgba(132, 205, 189, 0.26)" : "rgba(74, 80, 80, 0.16)",
+    selectionBackground: dark ? "rgba(251, 146, 60, 0.24)" : "rgba(194, 65, 12, 0.18)",
     // 16 色是固定的语义色（见 tokens.css），不从 --accent 派生：
     // 换主题色时语法着色不该跟着变，否则 cyan 会再次和正文撞色
     black: cssVar("--term-black", text),
@@ -140,14 +211,23 @@ async function ensureListeners() {
     if (!inst) return;
     // 每次写都立即重定位会被「回显 + 整行重绘」这两个分片拆开画，
     // 中间态（光标短暂回到行首/行中）就是抖动的来源。攒 32ms 再定位，只画稳定后的位置。
-    inst.term.write(event.payload.data, () => scheduleGhost(inst));
+    inst.term.write(event.payload.data, () => {
+      scheduleGhost(inst);
+      syncTermChrome(inst);
+      scheduleCaret(inst);
+    });
   });
   await listen<{ id: number }>("term://exit", (event) => {
     const session = termStore.sessions.find((s) => s.id === event.payload.id);
     if (session) session.alive = false;
     instances
       .get(event.payload.id)
-      ?.term.write("\r\n\x1b[90m[进程已退出]\x1b[0m\r\n");
+      ?.term.write("\r\n\x1b[90m[进程已退出]\x1b[0m\r\n", () => {
+        const inst = instances.get(event.payload.id);
+        if (!inst) return;
+        syncTermChrome(inst);
+        scheduleCaret(inst);
+      });
   });
 }
 
@@ -155,6 +235,135 @@ function pushSize(term: Terminal, id: number) {
   const { cols, rows } = term;
   if (cols > 0 && rows > 0) {
     void invoke("term_resize", { id, cols, rows }).catch(() => {});
+  }
+}
+
+/* ---------- 终端 UI 细节：滚动条显隐 + 自绘光标 ---------- */
+
+/** 只有历史缓冲真正溢出时才给虚拟滚动条占位，避免无内容可滚时右侧留一条空轨道 */
+function syncTermChrome(inst: Instance) {
+  const buffer = inst.term.buffer.active;
+  inst.host.classList.toggle("is-scrollable", buffer.baseY > 0 || buffer.length > inst.term.rows);
+}
+
+function clearCaretTimer(inst: Instance) {
+  if (inst.caretTimer) {
+    window.clearTimeout(inst.caretTimer);
+    inst.caretTimer = 0;
+  }
+}
+
+function hideCaret(inst: Instance) {
+  clearCaretTimer(inst);
+  inst.caretHold = false;
+  inst.caret.classList.remove("is-on", "is-blinking");
+}
+
+function caretShouldShow(inst: Instance) {
+  const term = inst.term;
+  return (
+    inst.id === termStore.activeId &&
+    document.hasFocus() &&
+    document.activeElement === term.textarea &&
+    !term.hasSelection() &&
+    inst.host.offsetParent !== null
+  );
+}
+
+/**
+ * 把自绘光标放到当前单元格上：宽 3px 圆角胶囊、上下各内缩 1.5px、
+ * 相对单元格左边界右移 1px，与 src/editor/macCaret.ts 的算法一致。
+ * 原生 xterm 光标已经设成透明，所以任何时刻只可能看见这一个光标。
+ */
+function positionCaret(inst: Instance) {
+  const caret = inst.caret;
+  if (!caretShouldShow(inst)) {
+    caret.classList.remove("is-on", "is-blinking");
+    return;
+  }
+  const screen = inst.host.querySelector<HTMLElement>(".xterm-screen");
+  if (!screen) return;
+  const term = inst.term;
+  const sr = screen.getBoundingClientRect();
+  const hr = inst.host.getBoundingClientRect();
+  if (sr.width <= 0 || sr.height <= 0 || term.cols <= 0 || term.rows <= 0) {
+    caret.classList.remove("is-on", "is-blinking");
+    return;
+  }
+  const buffer = term.buffer.active;
+  // 光标滚出可视区 / 落在窗口外时隐藏，别贴在边缘上
+  if (
+    buffer.cursorY < 0 ||
+    buffer.cursorY >= term.rows ||
+    buffer.cursorX < 0 ||
+    buffer.cursorX >= term.cols
+  ) {
+    caret.classList.remove("is-on", "is-blinking");
+    return;
+  }
+  const cellW = sr.width / term.cols;
+  const cellH = sr.height / term.rows;
+  const caretW = 3;
+  const gapLeft = 1;
+  const inset = Math.min(1.5, cellH * 0.055);
+  const left = sr.left - hr.left + buffer.cursorX * cellW - caretW / 2 + gapLeft;
+  const top = sr.top - hr.top + buffer.cursorY * cellH + inset;
+  const height = Math.max(6, cellH - inset * 2);
+  caret.style.left = `${Math.round(left * 100) / 100}px`;
+  caret.style.top = `${Math.round(top * 100) / 100}px`;
+  caret.style.height = `${Math.round(height * 100) / 100}px`;
+  if (!caret.classList.contains("is-on")) {
+    caret.classList.add("is-on");
+    // 刚获得焦点时先亮着，停手片刻再进入呼吸闪烁
+    if (!inst.caretHold) restartCaretBlink(inst);
+  }
+}
+
+function scheduleCaret(inst: Instance) {
+  if (inst.caretRaf) return;
+  inst.caretRaf = requestAnimationFrame(() => {
+    inst.caretRaf = 0;
+    if (instances.get(inst.id) !== inst) return;
+    positionCaret(inst);
+  });
+}
+
+/** 输入 / 移动时保持常亮，停手 520ms 后才开始柔和闪烁 */
+function restartCaretBlink(inst: Instance) {
+  clearCaretTimer(inst);
+  inst.caretHold = true;
+  inst.caret.classList.remove("is-blinking");
+  inst.caretTimer = window.setTimeout(() => {
+    inst.caretTimer = 0;
+    inst.caretHold = false;
+    if (instances.get(inst.id) !== inst) return;
+    if (inst.caret.classList.contains("is-on")) inst.caret.classList.add("is-blinking");
+  }, 520);
+}
+
+function bumpCaret(inst: Instance) {
+  restartCaretBlink(inst);
+  scheduleCaret(inst);
+}
+
+/** 主区 / Dock 切换时更新终端字号（13 / 12），并重排、重建回显 */
+export function setTerminalSurfaceMode(full: boolean) {
+  if (fullSurfaceMode === full) return;
+  fullSurfaceMode = full;
+  const size = currentFontSize();
+  for (const [id, inst] of instances) {
+    if (inst.term.options.fontSize === size) continue;
+    inst.term.options.fontSize = size;
+    clearGhost(inst);
+    inst.tracked = false;
+    try {
+      inst.fit.fit();
+    } catch {
+      // 容器隐藏时尺寸为 0，等 refitAll 补
+    }
+    pushSize(inst.term, id);
+    syncTermChrome(inst);
+    scheduleCaret(inst);
   }
 }
 
@@ -167,18 +376,23 @@ export function mountSession(id: number, host: HTMLElement) {
     // 不开这个开关，registerDecoration 会直接抛错（错误在 onData 回调里被吞掉，
     // 表现就是「什么都没发生」——排查过一次，别再删）
     allowProposedApi: true,
-    // 透明背景要显式开启，否则 xterm 会忽略 rgba 里的 alpha（亚克力纸面透不出来）
-    allowTransparency: true,
-    fontFamily: cssVar("--font-mono", "Consolas, monospace"),
-    fontSize: 13,
-    lineHeight: 1.4,
-    fontWeight: 400,
-    fontWeightBold: 600,
+    // 关闭透明：透明模式会让 WebGL 字形发虚发灰（详见 terminalTheme 注释）
+    allowTransparency: false,
+    fontFamily: TERM_FONT_FAMILY,
+    fontSize: currentFontSize(),
+    // xterm 的 lineHeight 叠在字体自然行高上：1.25 约等于 CSS 1.65 的视觉行距
+    lineHeight: TERM_LINE_HEIGHT,
+    // 方案 A：正文 600 SemiBold，ANSI bold / 路径中文用 700 强调
+    fontWeight: TERM_FONT_WEIGHT,
+    fontWeightBold: TERM_BOLD_FONT_WEIGHT,
     letterSpacing: 0,
-    cursorBlink: true,
+    // 原生光标透明 + 关闭闪烁，由自绘 .term-caret 接管（与笔记编辑一致）
+    cursorBlink: false,
     cursorStyle: "bar",
-    cursorInactiveStyle: "outline",
-    drawBoldTextInBrightColors: true,
+    cursorWidth: 3,
+    cursorInactiveStyle: "none",
+    // 改用 600 后关闭「粗体变亮色」，避免 ANSI 输出因加粗被抬成亮色
+    drawBoldTextInBrightColors: false,
     // 低对比度的 ANSI 色（深蓝、暗红）压在浅色底上会糊，交给 xterm 抬到可读
     minimumContrastRatio: 3,
     scrollback: 5000,
@@ -189,6 +403,45 @@ export function mountSession(id: number, host: HTMLElement) {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(host);
+
+  // WebGL 渲染器：加载失败或上下文丢失时自动退回 DOM 渲染器
+  let webgl: WebglAddon | null = null;
+  let webglCandidate: WebglAddon | null = null;
+  try {
+    webglCandidate = new WebglAddon();
+    const addon = webglCandidate;
+    addon.onContextLoss(() => {
+      addon.dispose();
+      const current = instances.get(id);
+      if (current && current.webgl === addon) current.webgl = null;
+      if (current) {
+        requestAnimationFrame(() => {
+          if (instances.get(id) !== current) return;
+          try {
+            current.fit.fit();
+          } catch {
+            // 忽略
+          }
+          syncTermChrome(current);
+          scheduleCaret(current);
+        });
+      }
+    });
+    term.loadAddon(addon);
+    webgl = addon;
+  } catch (err) {
+    console.warn("[terminal] WebGL 不可用，回退 DOM 渲染器", err);
+    try {
+      webglCandidate?.dispose();
+    } catch {
+      // 忽略
+    }
+    webgl = null;
+  }
+
+  const caret = document.createElement("div");
+  caret.className = "term-caret";
+  caret.setAttribute("aria-hidden", "true");
 
   let raf = 0;
   let inst: Instance | null = null;
@@ -209,18 +462,43 @@ export function mountSession(id: number, host: HTMLElement) {
         // 重排后单元格坐标变了：回显会错位，行镜像也不再可信
         clearGhost(inst);
         inst.tracked = false;
+        syncTermChrome(inst);
+        scheduleCaret(inst);
       }
       push();
     });
   });
   ro.observe(host);
 
-  inst = { id, term, fit, ro, line: "", tracked: true, ghost: null, ghostTimer: 0, ready: false, pending: "" };
+  // 宿主现在是 .term-host；光标叠在 xterm 画布之上
+  host.appendChild(caret);
+
+  inst = {
+    id,
+    host,
+    term,
+    fit,
+    ro,
+    webgl,
+    line: "",
+    tracked: true,
+    ghost: null,
+    ghostTimer: 0,
+    ready: false,
+    pending: "",
+    caret,
+    caretRaf: 0,
+    caretTimer: 0,
+    caretHold: false,
+  };
   instances.set(id, inst);
+  ensureBundledFont();
 
   term.onData((data) => {
     const current = instances.get(id);
     if (!current) return;
+    bumpCaret(current);
+    syncTermChrome(current);
     // term_open 还没返回时 PTY 不存在，这时候写会静默失败 —— 先攒着，就绪后一次性补发
     if (!current.ready) {
       current.pending += data;
@@ -230,9 +508,45 @@ export function mountSession(id: number, host: HTMLElement) {
     feed(current, data);
   });
 
-  // 失焦时收起回显，别在切走之后还留一段灰字
+  term.onKey(() => {
+    const current = instances.get(id);
+    if (current) bumpCaret(current);
+  });
+  term.onCursorMove(() => {
+    const current = instances.get(id);
+    if (current) scheduleCaret(current);
+  });
+  term.onRender(() => {
+    const current = instances.get(id);
+    if (current) scheduleCaret(current);
+  });
+  term.onResize(() => {
+    const current = instances.get(id);
+    if (!current) return;
+    syncTermChrome(current);
+    scheduleCaret(current);
+  });
+  term.onScroll(() => {
+    const current = instances.get(id);
+    if (current) scheduleCaret(current);
+  });
+  term.onSelectionChange(() => {
+    const current = instances.get(id);
+    if (current) scheduleCaret(current);
+  });
+
+  // 失焦时收起回显和自绘光标，别在切走之后还留一段灰字 / 一根光标
+  term.textarea?.addEventListener("focus", () => {
+    const current = instances.get(id);
+    if (!current) return;
+    restartCaretBlink(current);
+    scheduleCaret(current);
+  });
   term.textarea?.addEventListener("blur", () => {
-    if (inst) clearGhost(inst);
+    const current = instances.get(id);
+    if (!current) return;
+    clearGhost(current);
+    hideCaret(current);
   });
 
   requestAnimationFrame(() => {
@@ -242,6 +556,11 @@ export function mountSession(id: number, host: HTMLElement) {
       // 同上：首次挂载时容器可能还没有尺寸
     }
     push();
+    const current = instances.get(id);
+    if (current) {
+      syncTermChrome(current);
+      scheduleCaret(current);
+    }
     term.focus();
   });
 }
@@ -473,10 +792,10 @@ function renderGhost(inst: Instance, hit: string, full: string, x: number) {
   deco.onRender((el) => {
     g.el = el;
     el.textContent = full;
-    el.style.fontFamily = term.options.fontFamily ?? "";
+    el.style.fontFamily = term.options.fontFamily ?? TERM_FONT_FAMILY;
     el.style.fontSize = `${fontSize}px`;
-    // 行高必须等于 xterm 给这个格子算出的高度（13px/1.4 时是 21px，不是 18px），
-    // 否则灰字会比正文高半个像素，整行看起来是斜的
+    el.style.fontWeight = String(term.options.fontWeight ?? TERM_FONT_WEIGHT);
+    // 行高必须等于 xterm 给这个格子算出的高度，否则灰字会比正文高半个像素，整行看起来是斜的
     el.style.lineHeight = el.style.height || `${Math.round(fontSize * lineHeight)}px`;
     // 比正文淡一档：不抢注意力，但一眼看得出是「建议」而不是已经输入的内容
     el.style.color = "color-mix(in srgb, var(--text-tertiary) 55%, transparent)";
@@ -512,7 +831,8 @@ export function acceptSuggestion(): boolean {
 }
 
 /** 容器尺寸变了（展开、拖动高度、切回标签）后统一重算，隐藏时的 0 尺寸不会写进 PTY。 */
-export function refitAll() {  requestAnimationFrame(() => {
+export function refitAll() {
+  requestAnimationFrame(() => {
     for (const [id, inst] of instances) {
       try {
         inst.fit.fit();
@@ -520,6 +840,8 @@ export function refitAll() {  requestAnimationFrame(() => {
         // 容器不可见时忽略
       }
       pushSize(inst.term, id);
+      syncTermChrome(inst);
+      scheduleCaret(inst);
     }
   });
 }
@@ -603,6 +925,8 @@ export function clearActive() {
     inst.term.clear();
   }
   inst.term.focus();
+  syncTermChrome(inst);
+  scheduleCaret(inst);
 }
 
 /** 当前会话选中的文本；没实例或没选中时返回空串 */
@@ -629,8 +953,11 @@ export async function closeSession(id: number) {
   if (!id) return;
   const inst = instances.get(id);
   if (inst) {
+    if (inst.caretRaf) cancelAnimationFrame(inst.caretRaf);
+    clearCaretTimer(inst);
     inst.ro.disconnect();
     inst.term.dispose();
+    inst.caret.remove();
     instances.delete(id);
   }
   const index = termStore.sessions.findIndex((s) => s.id === id);
@@ -660,6 +987,8 @@ export function setActive(id: number) {
     }
     inst.term.focus();
     pushSize(inst.term, id);
+    syncTermChrome(inst);
+    scheduleCaret(inst);
   });
 }
 
