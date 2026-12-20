@@ -220,7 +220,7 @@ function onBarDoubleClick(event: MouseEvent) {
       >
         <Icon name="file" :size="14" />
         <span v-if="tab.dirty" class="dot" title="未保存" />
-        <span class="name">{{ tab.name }}</span>
+        <span class="name" :data-text="tab.name"><span class="name-text">{{ tab.name }}</span></span>
         <button class="close" aria-label="关闭文件" title="关闭 Ctrl+W" @click.stop="closeTab(tab.path)">
           <Icon name="close" :size="11" />
         </button>

@@ -1218,6 +1218,26 @@ body.term-resizing {
 }
 
 .tab .name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* 用隐藏的粗体占位撑住标签宽度：激活时切换 font-weight 不再改变标签宽度，
+   否则 ResizeObserver 会立即把滑动中的指示条吸到终点，弹簧动效会被打断 */
+.tab .name::before {
+  content: attr(data-text);
+  grid-area: 1 / 1;
+  font-weight: 600;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tab .name-text {
+  grid-area: 1 / 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
