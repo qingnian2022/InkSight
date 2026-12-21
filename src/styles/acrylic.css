@@ -760,10 +760,15 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
 
 .rich-editor .milkdown .milkdown-top-bar,
 .md-toolbar {
-  --tb-hover-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.34));
-  --tb-hover-line: rgba(255, 255, 255, 0.68);
-  --tb-hover-top: rgba(255, 255, 255, 0.86);
-  --tb-hover-shadow: 0 3px 8px -4px rgba(20, 20, 20, 0.22);
+  /* 悬停态：淡淡的主题色玻璃，与选中态（更浓 + 主色文字）区分开 */
+  --tb-hover-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, 0.72)) 0%,
+    color-mix(in srgb, var(--accent) 6%, rgba(255, 255, 255, 0.34)) 100%
+  );
+  --tb-hover-line: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.5));
+  --tb-hover-top: color-mix(in srgb, var(--accent) 8%, rgba(255, 255, 255, 0.86));
+  --tb-hover-shadow: 0 3px 8px -4px color-mix(in srgb, var(--accent) 28%, rgba(20, 20, 20, 0.2));
   --tb-soft-bg: color-mix(in srgb, var(--text-primary) 4.5%, transparent);
   --tb-soft-line: color-mix(in srgb, var(--text-primary) 9%, transparent);
   --tb-soft-top: rgba(255, 255, 255, 0.5);
@@ -793,10 +798,14 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
 
 :root[data-theme="dark"] .rich-editor .milkdown .milkdown-top-bar,
 :root[data-theme="dark"] .md-toolbar {
-  --tb-hover-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
-  --tb-hover-line: rgba(255, 255, 255, 0.16);
-  --tb-hover-top: rgba(255, 255, 255, 0.16);
-  --tb-hover-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.5);
+  --tb-hover-bg: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.14)) 0%,
+    color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.06)) 100%
+  );
+  --tb-hover-line: color-mix(in srgb, var(--accent) 38%, rgba(255, 255, 255, 0.16));
+  --tb-hover-top: color-mix(in srgb, var(--accent) 16%, rgba(255, 255, 255, 0.16));
+  --tb-hover-shadow: 0 3px 10px -4px color-mix(in srgb, var(--accent) 35%, rgba(0, 0, 0, 0.5));
   --tb-soft-bg: rgba(255, 255, 255, 0.055);
   --tb-soft-line: rgba(255, 255, 255, 0.085);
   --tb-soft-top: rgba(255, 255, 255, 0.08);
