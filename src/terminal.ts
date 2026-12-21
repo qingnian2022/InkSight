@@ -625,8 +625,24 @@ async function seedHistory() {
   }
 }
 
+/**
+ * xterm 会把终端协议应答也通过 onData 发回来：ConPTY / PSReadLine 初始化时查询
+ * 光标位置，xterm 自动回 `ESC[row;colR`；开启焦点上报后，聚焦 / 失焦又回
+ * `ESC[I` / `ESC[O`。这些若混进 feed，会被当成「方向键等转义序列」把 tracked 置 false ——
+ * 表现就是进入终端或切换输入法后的第一行没有历史回显，非要按一次回车（submit 重置
+ * tracked）才恢复。应答仍要照常写回 PTY，只是不该改动当前输入行的镜像。
+ */
+const TERMINAL_REPLY_RE =
+  /\x1b(?:\[[IO]|\[\??\d+;\d+R|\[[?>]?[\d;]*c|\[\??[\d;]*n|\[[?>]?[\d;]*\$y|\[\?[\d;]*u|\][^\x07\x1b]*(?:\x07|\x1b\\)|P[^\x1b]*\x1b\\)/g;
+
+function stripTerminalReplies(data: string) {
+  return data.replace(TERMINAL_REPLY_RE, "");
+}
+
 /** 把 onData 的原始字节镜像成「当前输入行」；认不出的控制序列直接放弃这一行的回显 */
 function feed(inst: Instance, data: string) {
+  if (!data) return;
+  data = stripTerminalReplies(data);
   if (!data) return;
   if (data === "\r") {
     submit(inst);

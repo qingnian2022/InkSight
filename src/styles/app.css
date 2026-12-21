@@ -116,6 +116,13 @@ body.resizing .app-body {
   min-width: var(--rail-w);
 }
 
+/* 搜索框自带左右各 12px 外边距：min-width 需要扣掉这 24px。
+   否则它的 border-box 仍是整条 --rail-w，再加上外边距就会比侧栏宽 24px，
+   超出部分被 .sidebar 的 overflow:hidden 裁掉（右侧边框和 ⌘K 被切）。 */
+.sidebar > .tree-search {
+  min-width: calc(var(--rail-w) - 24px);
+}
+
 /* ---------- 工作台模块导航（位于标题栏） ---------- */
 .act-rail {
   display: flex;
@@ -795,10 +802,8 @@ body.term-resizing {
   height: 22px;
   border-radius: 999px;
   flex: none;
-  background: color-mix(in srgb, var(--text-primary) 11%, transparent);
-  box-shadow:
-    inset 0 0 0 0.75px color-mix(in srgb, var(--text-primary) 10%, transparent),
-    inset 0 1.5px 2.5px rgba(20, 20, 20, 0.14);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 17%, transparent);
   transition: background 260ms ease, box-shadow 260ms ease;
 }
 
@@ -833,16 +838,8 @@ body.term-resizing {
 }
 
 .titlebar .as-toggle .as-slider.on {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.66)) 0%,
-    color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.48)) 100%
-  );
-  box-shadow:
-    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.4)),
-    inset 0 1px 1px rgba(255, 255, 255, 0.78),
-    0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent),
-    0 3px 8px -4px color-mix(in srgb, var(--accent) 26%, transparent);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent);
 }
 
 .titlebar .as-toggle .as-slider.on::before {
@@ -875,23 +872,13 @@ body.term-resizing {
 }
 
 :root[data-theme="dark"] .titlebar .as-toggle .as-slider {
-  background: rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 0 0 0.75px rgba(255, 255, 255, 0.1),
-    inset 0 1.5px 2.5px rgba(0, 0, 0, 0.38);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 :root[data-theme="dark"] .titlebar .as-toggle .as-slider.on {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 40%, rgba(255, 255, 255, 0.28)) 0%,
-    color-mix(in srgb, var(--accent) 52%, rgba(255, 255, 255, 0.18)) 100%
-  );
-  box-shadow:
-    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 46%, rgba(255, 255, 255, 0.2)),
-    inset 0 1px 1px rgba(255, 255, 255, 0.38),
-    0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent),
-    0 4px 10px -4px color-mix(in srgb, var(--accent) 28%, transparent);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 :root[data-theme="dark"] .titlebar .as-toggle .as-slider.on::after {
