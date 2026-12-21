@@ -1441,6 +1441,31 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
   transform: scale(0.92);
 }
 
+/* 窄宽度：笔记页富文本顶栏改为两行左对齐，所有按钮保留，不再让图标叠到右侧「标准 / 大纲」上 */
+.rich-editor .milkdown .milkdown-top-bar.toolbar-wrap {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 0;
+  padding: 7px 8px;
+  column-gap: 1px;
+  row-gap: 3px;
+  align-items: center;
+  align-content: center;
+}
+
+.rich-editor .milkdown .milkdown-top-bar.toolbar-wrap .top-bar-inner {
+  display: contents;
+}
+
+.rich-editor .milkdown .milkdown-top-bar.toolbar-wrap > .editor-chrome {
+  flex: 0 0 auto;
+  height: 34px;
+}
+
+.rich-editor .milkdown .milkdown-top-bar.toolbar-wrap .toolbar-more {
+  display: none;
+}
+
 /* 列宽选择弹层与工具栏保持同一玻璃语言 */
 .wp-menu {
   border-radius: 16px;

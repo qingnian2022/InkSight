@@ -16,6 +16,11 @@ export interface ToolbarOverflowOptions {
   keepFirst?: number;
   /** 按钮与分隔线之间的间距（px），用于宽度估算 */
   gap?: number;
+  /**
+   * 空间不足时不收进 ⋯，而是给父容器加 toolbar-wrap 类，让工具栏自然换行（左对齐）。
+   * 笔记页富文本顶栏用这个模式：按钮全部保留，宽屏单行 / 窄屏两行。
+   */
+  wrapWhenNarrow?: boolean;
 }
 
 const GAP = 2;
@@ -25,6 +30,27 @@ export function attachToolbarOverflow(row: HTMLElement, opts: ToolbarOverflowOpt
   const dividerSelector = opts.dividerSelector ?? "";
   const keepFirst = opts.keepFirst ?? 1;
   const gap = opts.gap ?? GAP;
+  const wrapWhenNarrow = opts.wrapWhenNarrow ?? false;
+  const bar = row.parentElement;
+  const cssPx = (v: string) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  // 记录单行模式的原始间距，换行后类名会改写 gap，判定阈值必须保持稳定
+  const baseRowGap = (() => {
+    const cs = getComputedStyle(row);
+    return cssPx(cs.columnGap) || cssPx(cs.gap) || gap;
+  })();
+  const baseParentGap = (() => {
+    if (!bar) return gap;
+    const cs = getComputedStyle(bar);
+    return cssPx(cs.columnGap) || cssPx(cs.gap) || gap;
+  })();
+  const baseParentPadX = (() => {
+    if (!bar) return 0;
+    const cs = getComputedStyle(bar);
+    return cssPx(cs.paddingLeft) + cssPx(cs.paddingRight);
+  })();
 
   // ── ⋯ 按钮 ──
   const moreBtn = document.createElement("button");
@@ -123,9 +149,64 @@ export function attachToolbarOverflow(row: HTMLElement, opts: ToolbarOverflowOpt
     }
   }
 
+  /** 单行时左侧全部内容的自然宽度（含标题选择器、分隔线、负 margin） */
+  function naturalRowWidth(): number {
+    let total = 0;
+    let count = 0;
+    for (const el of originalOrder) {
+      if (el.style.display === "none") continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") continue;
+      total += el.offsetWidth + cssPx(cs.marginLeft) + cssPx(cs.marginRight);
+      count++;
+    }
+    return total + Math.max(0, count - 1) * baseRowGap;
+  }
+
+  /** 单行时左侧这一行实际可分到的宽度（父容器减去内边距、右侧兄弟元素与间距） */
+  function singleRowAvailableWidth(): number {
+    if (!bar) return row.clientWidth;
+    let siblings = 0;
+    let siblingCount = 0;
+    for (const el of Array.from(bar.children)) {
+      if (el === row || el === moreBtn || el === menu) continue;
+      const he = el as HTMLElement;
+      const hcs = getComputedStyle(he);
+      if (he.style.display === "none" || hcs.display === "none") continue;
+      if (he.tagName === "SCRIPT" || he.tagName === "STYLE") continue;
+      siblings += he.offsetWidth + cssPx(hcs.marginLeft) + cssPx(hcs.marginRight);
+      siblingCount++;
+    }
+    return bar.clientWidth - baseParentPadX - siblings - baseParentGap * siblingCount;
+  }
+
+  /** 换行模式：所有按钮留在行内，放不下单行时切到两行左对齐 */
+  function applyWrap() {
+    const shouldWrap = naturalRowWidth() > singleRowAvailableWidth() + 0.5;
+    for (const el of originalOrder) {
+      if (el.parentElement !== row) row.appendChild(el);
+    }
+    for (const el of items) el.style.display = "";
+    if (dividerSelector) {
+      for (const d of Array.from(row.querySelectorAll<HTMLElement>(dividerSelector))) {
+        d.style.display = "";
+      }
+    }
+    moreBtn.style.display = "none";
+    closeMenu();
+    if (bar) {
+      if (shouldWrap) bar.classList.add("toolbar-wrap");
+      else bar.classList.remove("toolbar-wrap");
+    }
+  }
+
   /** 一次性应用目标状态；无变化就不动 DOM（防震荡） */
   function apply() {
     if (!row.isConnected) return;
+    if (wrapWhenNarrow) {
+      applyWrap();
+      return;
+    }
     const hidden = computeHidden();
     const inMenu = new Set(Array.from(menu.children) as HTMLElement[]);
     const changed =
@@ -176,6 +257,7 @@ export function attachToolbarOverflow(row: HTMLElement, opts: ToolbarOverflowOpt
         d.style.display = "";
       }
     }
+    bar?.classList.remove("toolbar-wrap");
     moreBtn.remove();
     menu.remove();
   };

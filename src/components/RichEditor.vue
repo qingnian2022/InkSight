@@ -792,6 +792,8 @@ async function mount() {
       dividerSelector: ".top-bar-divider",
       keepFirst: 1,
       gap: 2,
+      // 宽度不够时不再收进 ⋯，而是整体换成两行左对齐，避免按钮叠到右侧 chrome 上
+      wrapWhenNarrow: true,
     });
   }
 
