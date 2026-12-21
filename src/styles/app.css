@@ -95,22 +95,25 @@ body.resizing .app-body {
   transition: none;
 }
 
-/* 折叠侧栏：模块导航常驻标题栏，只把侧栏一列收掉。
-   侧栏改成绝对定位，否则 0 宽列会在主区左侧多留一列空隙。 */
+/* 折叠侧栏：保持两列轨道，只把侧栏列宽收到 0，grid-template-columns 才能平滑过渡；
+   侧栏留在网格里并裁掉溢出内容，收起 / 展开都有连续的列宽动画。 */
+.app-body {
+  grid-template-columns: minmax(0, var(--rail-w)) minmax(0, 1fr);
+}
+
 .app.rail-collapsed .app-body {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0px) minmax(0, 1fr);
 }
 
 .app.rail-collapsed .sidebar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: var(--rail-w);
   opacity: 0;
   pointer-events: none;
   transform: translateX(-8px);
-  border-width: 0;
+}
+
+/* 侧栏子项保持完整宽度，列宽收放时只被裁剪、不重新挤压换行 */
+.sidebar > * {
+  min-width: var(--rail-w);
 }
 
 /* ---------- 工作台模块导航（位于标题栏） ---------- */
@@ -729,51 +732,219 @@ body.term-resizing {
   border-left: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-/* 自动保存开关：太阳（关）/ 月亮（开） */
-.as-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 100%;
-  padding: 0 12px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.as-slider {
+/* 自动保存开关：轻量「状态点 + 文字 + 勾选开关」组合 */
+.titlebar .as-toggle {
   position: relative;
-  width: 40px;
-  height: 21px;
-  border-radius: 20px;
-  background: #d6d6da;
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  height: 32px;
+  margin-right: 10px;
+  padding: 0 7px 0 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0));
+  box-shadow:
+    inset 0 0 0 0.75px transparent,
+    inset 0 1px 0 rgba(255, 255, 255, 0),
+    0 3px 8px -4px rgba(30, 32, 38, 0);
+  transition: background 200ms ease, color 200ms ease, box-shadow 200ms ease, transform 120ms ease;
+}
+
+.titlebar .as-toggle:hover {
+  color: var(--text-primary);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.66) 0%, rgba(255, 255, 255, 0.3) 100%);
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--text-primary) 8%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.74),
+    0 3px 8px -4px rgba(30, 32, 38, 0.18);
+}
+
+.titlebar .as-toggle:active {
+  transform: scale(0.97);
+}
+
+.titlebar .as-toggle[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
+.titlebar .as-toggle[aria-pressed="true"]:hover {
+  color: var(--text-primary);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 9%, rgba(255, 255, 255, 0.64)) 0%,
+    color-mix(in srgb, var(--accent) 5%, rgba(255, 255, 255, 0.3)) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 4px 10px -5px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* 文字前的状态点：关态空心灰环，开态主题色发光点 */
+.titlebar .as-toggle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   flex: none;
-  transition: background 0.4s;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-tertiary) 72%, transparent);
+  transition: background 220ms ease, box-shadow 260ms ease, transform 280ms var(--ease-mac-spring);
 }
 
-:root[data-theme="dark"] .as-slider {
-  background: #3a3a3d;
+.titlebar .as-toggle[aria-pressed="true"]::before {
+  background: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent),
+    0 0 7px color-mix(in srgb, var(--accent) 42%, transparent);
+  transform: scale(1.08);
 }
 
-/* 关态：普通实心滑块，不画太阳 */
-.as-slider::before {
+.titlebar .as-toggle > span:not(.as-slider) {
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* 开关轨道 */
+.titlebar .as-toggle .as-slider {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  flex: none;
+  background: color-mix(in srgb, var(--text-primary) 11%, transparent);
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--text-primary) 10%, transparent),
+    inset 0 1.5px 2.5px rgba(20, 20, 20, 0.14);
+  transition: background 260ms ease, box-shadow 260ms ease;
+}
+
+.titlebar .as-toggle .as-slider::before {
   content: "";
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.62);
-  transition: transform 320ms var(--ease-mac-spring), background 240ms var(--ease-mac);
+  background: #fff;
+  box-shadow: 0 1px 2.5px rgba(20, 20, 20, 0.26), inset 0 0.5px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 340ms var(--ease-mac-spring), box-shadow 220ms ease;
+  z-index: 1;
 }
 
-/* 开态：月亮 —— 暗面上留紫色边缘光和蓝色新月 */
-.as-slider.on::before {
-  background: #303136;
-  transform: translateX(19px);
+/* 开启态的勾选标记（在轨道左半侧） */
+.titlebar .as-toggle .as-slider::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 7px;
+  height: 4px;
+  border-left: 1.7px solid rgba(255, 255, 255, 0.96);
+  border-bottom: 1.7px solid rgba(255, 255, 255, 0.96);
+  border-radius: 1px;
+  transform: rotate(-45deg) scale(0.5);
+  opacity: 0;
+  transition: opacity 160ms ease 50ms, transform 280ms var(--ease-mac-spring);
+}
+
+.titlebar .as-toggle .as-slider.on {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.66)) 0%,
+    color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.48)) 100%
+  );
   box-shadow:
-    inset -3px -2px 5px -2px #8983f7,
-    inset -7px -3px 0 0 #a3dafb;
+    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.4)),
+    inset 0 1px 1px rgba(255, 255, 255, 0.78),
+    0 0 0 3px color-mix(in srgb, var(--accent) 9%, transparent),
+    0 3px 8px -4px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.titlebar .as-toggle .as-slider.on::before {
+  background: #fff;
+  transform: translateX(16px);
+  box-shadow: 0 1px 3px rgba(20, 20, 20, 0.28), inset 0 0.5px 0 #fff;
+}
+
+.titlebar .as-toggle .as-slider.on::after {
+  opacity: 1;
+  transform: rotate(-45deg) scale(1);
+  border-left-color: color-mix(in srgb, var(--accent-ink) 90%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--accent-ink) 90%, transparent);
+}
+
+/* 深色模式 */
+:root[data-theme="dark"] .titlebar .as-toggle:hover {
+  color: var(--text-primary);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 8px -4px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle[aria-pressed="true"]:hover {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.07)) 0%,
+    color-mix(in srgb, var(--accent) 8%, rgba(255, 255, 255, 0.03)) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px -5px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle::before {
+  box-shadow: inset 0 0 0 1.5px rgba(205, 208, 213, 0.5);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle[aria-pressed="true"]::before {
+  background: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle .as-slider {
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.1),
+    inset 0 1.5px 2.5px rgba(0, 0, 0, 0.38);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle .as-slider.on {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 40%, rgba(255, 255, 255, 0.28)) 0%,
+    color-mix(in srgb, var(--accent) 52%, rgba(255, 255, 255, 0.18)) 100%
+  );
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 46%, rgba(255, 255, 255, 0.2)),
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 4px 10px -4px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle .as-slider.on::after {
+  border-left-color: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(255, 255, 255, 0.96);
+}
+
+:root[data-theme="dark"] .titlebar .as-toggle .as-slider.on::before {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), inset 0 0.5px 0 #fff;
 }
 
 .win-btn {
@@ -1792,7 +1963,7 @@ body.term-resizing {
   height: var(--statusbar-h);
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 11px;
   padding: 0 14px;
   background: var(--titlebar-bg);
   border-top: 0.5px solid var(--border);
@@ -1815,6 +1986,36 @@ body.term-resizing {
 .status-btn:hover {
   background: var(--surface-hover);
   color: var(--text-secondary);
+}
+
+/* 左下角设置入口：低调图标，悬停时透出淡淡的主题色 */
+.status-settings {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: -3px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.status-settings:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.status-settings:active {
+  transform: scale(0.92);
+}
+
+.status-settings + .status-sep {
+  margin-left: -3px;
 }
 
 .status-group {
@@ -7379,25 +7580,6 @@ button.sync-host:hover {
   display: block;
 }
 
-/* 亮色主题：开启态是太阳（暗色主题保持月亮） */
-:root[data-theme="light"] .as-slider::before {
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(16, 20, 18, 0.18);
-}
-
-:root[data-theme="light"] .as-slider.on {
-  /* 中性深色轨道，靠白的滑块和太阳描边区分状态，不用黄色 */
-  background: #3a423f;
-}
-
-:root[data-theme="light"] .as-slider.on::before {
-  background-color: #ffffff;
-  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'%235b6663'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M12%202v2M12%2020v2M2%2012h2M20%2012h2M4.9%204.9l1.4%201.4M17.7%2017.7l1.4%201.4M19.1%204.9l-1.4%201.4M6.3%2017.7l-1.4%201.4'%2F%3E%3C%2Fsvg%3E");
-  background-size: 13px 13px;
-  background-position: center;
-  background-repeat: no-repeat;
-  box-shadow: 0 1px 2px rgba(16, 20, 18, 0.2);
-}
 
 .editor-scroll-mask {
   position: absolute;

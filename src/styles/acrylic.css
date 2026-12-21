@@ -204,25 +204,6 @@ html.acrylic-on body {
   box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* 自动保存开关：单色信号橙（去掉旧版月亮渐变） */
-.as-slider {
-  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
-}
-
-.as-slider.on {
-  background: var(--accent);
-}
-
-.as-slider::before {
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.25);
-}
-
-.as-slider.on::before {
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.2);
-}
-
 /* ---------- 4. 浮层 / 弹窗：近不透明纸 + 玻璃模糊 ---------- */
 .ctx-menu,
 .toast,

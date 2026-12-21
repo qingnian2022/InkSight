@@ -2,7 +2,6 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setAutoSave, state } from "../store";
-import { openSettings } from "../settings";
 import { pulse } from "../ui/motion";
 import ActivityRail from "./ActivityRail.vue";
 import Icon from "./Icon.vue";
@@ -11,11 +10,6 @@ import Icon from "./Icon.vue";
 function toggleAutoSave() {
   setAutoSave(!state.autoSave);
   void nextTick(() => pulse(document.querySelector(".as-slider")));
-}
-
-function onSettingsClick(event: MouseEvent) {
-  pulse(event.currentTarget as Element | null);
-  openSettings();
 }
 
 /**
@@ -72,10 +66,6 @@ onBeforeUnmount(() => {
     <ActivityRail />
 
     <div class="titlebar-controls">
-      <button class="account-btn" title="设置" aria-label="设置" @click="onSettingsClick">
-        <Icon name="settings" :size="15" />
-      </button>
-
       <button
         class="as-toggle"
         :title="state.autoSave ? '自动保存：开（停止输入约 0.8 秒写盘）' : '自动保存：关（Ctrl+S 手动写盘）'"

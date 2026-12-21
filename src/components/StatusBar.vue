@@ -4,6 +4,15 @@ import { isUntitledPath, saveActive, state, toggleReadonly, WORK_MODULES } from 
 import { sftpStore } from "../sftp";
 import { termStore } from "../terminal";
 import { checkForUpdates, updateState } from "../update";
+import { openSettings } from "../settings";
+import { pulse } from "../ui/motion";
+import Icon from "./Icon.vue";
+
+/** 左下角设置入口：和标题栏原入口一致，点击弹一下并打开设置 */
+function onSettingsClick(event: MouseEvent) {
+  pulse(event.currentTarget as Element | null);
+  openSettings();
+}
 
 /** 非笔记模块的左侧标签：状态栏不该再显示「已保存 / 多少字」，那是文档的信息 */
 const moduleLabel = computed(
@@ -61,6 +70,11 @@ const path = computed(() => {
     class="statusbar"
     :class="{ dirty: state.module === 'notes' && state.saveState === 'dirty' }"
   >
+    <button class="status-settings" title="设置" aria-label="设置" @click="onSettingsClick">
+      <Icon name="settings" :size="14" />
+    </button>
+    <span class="status-sep" />
+
     <template v-if="state.module === 'notes'">
     <button class="status-btn" title="点击立即保存 Ctrl+S" @click="saveActive">
       <span class="status-dot" :class="dotClass" />

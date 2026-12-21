@@ -730,12 +730,13 @@ watch(
   },
 );
 
-// 侧栏折叠 / 展开：内容横向滑入（anime.js）
+// 侧栏折叠用 CSS 列宽过渡收起、内容随宽度被裁剪；展开时内容再横向滑入（anime.js）
 watch(
   () => [state.railCollapsed, state.module],
   async () => {
     await nextTick();
-    window.setTimeout(() => playSidebarToggle(!state.railCollapsed), 30);
+    if (state.railCollapsed) return;
+    window.setTimeout(() => playSidebarToggle(true), 30);
   },
 );
 
