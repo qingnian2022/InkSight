@@ -355,7 +355,6 @@ export function setTerminalSurfaceMode(full: boolean) {
     if (inst.term.options.fontSize === size) continue;
     inst.term.options.fontSize = size;
     clearGhost(inst);
-    inst.tracked = false;
     try {
       inst.fit.fit();
     } catch {
@@ -364,6 +363,8 @@ export function setTerminalSurfaceMode(full: boolean) {
     pushSize(inst.term, id);
     syncTermChrome(inst);
     scheduleCaret(inst);
+    // 字号变了只是单元格尺寸变化，输入行文本本身没变：重排后按新坐标重建回显即可
+    if (inst.line && inst.host.offsetParent !== null) scheduleGhost(inst);
   }
 }
 
@@ -459,11 +460,14 @@ export function mountSession(id: number, host: HTMLElement) {
         // 容器还没尺寸，跳过即可
       }
       if (inst) {
-        // 重排后单元格坐标变了：回显会错位，行镜像也不再可信
+        // 重排只改变单元格坐标，不改变用户已经敲下的输入行：
+        // 保留镜像可信状态，清掉旧装饰后按新光标位置重建回显。
+        // 注意首次 observe / 显示隐藏都会触发这里，绝不能顺手把 tracked 置 false，
+        // 否则每次进入终端或切页后的第一条命令都不会有历史回显。
         clearGhost(inst);
-        inst.tracked = false;
         syncTermChrome(inst);
         scheduleCaret(inst);
+        if (inst.line && inst.tracked) scheduleGhost(inst);
       }
       push();
     });
@@ -541,6 +545,8 @@ export function mountSession(id: number, host: HTMLElement) {
     if (!current) return;
     restartCaretBlink(current);
     scheduleCaret(current);
+    // 失焦（例如输入法候选窗 / 切换输入法）会清掉回显，切回焦点时按当前镜像恢复
+    if (current.line && current.tracked && current.host.offsetParent !== null) scheduleGhost(current);
   });
   term.textarea?.addEventListener("blur", () => {
     const current = instances.get(id);
@@ -621,24 +627,41 @@ async function seedHistory() {
 
 /** 把 onData 的原始字节镜像成「当前输入行」；认不出的控制序列直接放弃这一行的回显 */
 function feed(inst: Instance, data: string) {
+  if (!data) return;
   if (data === "\r") {
     submit(inst);
     return;
   }
-  // 粘贴 / 输入法整段上屏：一次来多个字符，本地镜像没法逐字对齐，这一行不再给建议
-  if (data.length > 1) {
+  // 方向键 / 粘贴标记等转义序列：shell 的光标与缓冲区已经和镜像不同步，这一行不再建议
+  if (data.includes("\x1b")) {
     inst.tracked = false;
     clearGhost(inst);
     return;
   }
-  if (data === "\x7f") {
+  // 输入法整段上屏（如拼音一次提交多个字符）或一次粘贴多个可打印字符：
+  // 文本本身就是用户输入的完整增量，逐字并入镜像；只有夹带控制符时才放弃这一行。
+  if (data.length > 1) {
+    if (/[\x00-\x1f\x7f]/.test(data)) {
+      inst.tracked = false;
+      clearGhost(inst);
+      return;
+    }
+    if (inst.tracked) inst.line += data;
+    if (!inst.tracked || !findSuggestion(inst.line)) clearGhost(inst);
+    return;
+  }
+  if (data === "\x7f" || data === "\b") {
     inst.line = inst.line.slice(0, -1);
   } else if (data === "\x15" || data === "\x03") {
+    // Ctrl+U / Ctrl+C：当前行被清空，镜像重新变回可信状态
     inst.line = "";
+    inst.tracked = true;
+  } else if (data === "\x00" || data === "\x0c") {
+    // Ctrl+Space（输入法切换热键常见产物）/ Ctrl+L：不改变输入行内容，忽略即可
   } else if (!/[\x00-\x1f\x7f]/.test(data)) {
     inst.line += data;
   } else {
-    // 方向键 / Tab 补全 / Ctrl+R：shell 的光标与缓冲区已经和镜像不同步，这一行不再建议
+    // Tab 补全 / Ctrl+R 等编辑键：shell 的光标与缓冲区已经和镜像不同步，这一行不再建议
     inst.tracked = false;
   }
   // 这里刻意不落笔：此刻 PTY 还没回显，光标仍停在「上一个字符」的位置，
