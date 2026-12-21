@@ -1854,12 +1854,45 @@ body.term-resizing {
   width: 240px;
 }
 
+.ol-node {
+  position: relative;
+}
+
+.ol-children {
+  margin-left: 11px;
+  padding-left: 4px;
+}
+
+.ol-children > .ol-node::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 0;
+  width: 8px;
+  height: 15px;
+  border-left: 1px solid color-mix(in srgb, var(--text-primary) 15%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 15%, transparent);
+  border-bottom-left-radius: 4px;
+  pointer-events: none;
+}
+
+.ol-children > .ol-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 15px;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--text-primary) 15%, transparent);
+  pointer-events: none;
+}
+
 .outline-item {
   display: flex;
   align-items: center;
   gap: 9px;
   height: 29px;
-  padding: 0 9px;
+  padding: 0 9px 0 10px;
   border-radius: var(--r-md);
   font-size: 13px;
   color: var(--text-secondary);
@@ -1886,18 +1919,6 @@ body.term-resizing {
   text-overflow: ellipsis;
 }
 
-.outline-item.lv1 {
-  padding-left: 10px;
-}
-
-.outline-item.lv2 {
-  padding-left: 26px;
-}
-
-.outline-item.lv3 {
-  padding-left: 42px;
-}
-
 .outline-item.lv1 .label {
   font-weight: 500;
   color: var(--text-primary);
@@ -1905,6 +1926,32 @@ body.term-resizing {
 
 .outline-item.lv1 .bar {
   background: var(--accent);
+}
+
+.outline-item.lv2 .bar {
+  height: 12px;
+}
+
+.outline-item.lv3 .bar {
+  height: 10px;
+  background: color-mix(in srgb, var(--border-strong) 82%, transparent);
+}
+
+.outline-item.lv4 .bar {
+  height: 9px;
+  background: color-mix(in srgb, var(--border-strong) 70%, transparent);
+}
+
+.outline-item.lv5 .bar,
+.outline-item.lv6 .bar {
+  height: 8px;
+  background: color-mix(in srgb, var(--border-strong) 60%, transparent);
+}
+
+.outline-item.lv4 .label,
+.outline-item.lv5 .label,
+.outline-item.lv6 .label {
+  font-size: 12.5px;
 }
 
 .outline-empty {
@@ -5164,6 +5211,7 @@ html[data-theme="dark"] .milkdown .ProseMirror blockquote.md-callout[data-callou
 
 .outline-item.active .bar {
   background: var(--accent);
+  height: 14px;
 }
 
 .outline-item:focus-visible {

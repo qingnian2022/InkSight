@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { scrollToHeading } from "../editor/viewRef";
+import { buildOutlineTree } from "../outlineTree";
 import { outline, state } from "../store";
 import Icon from "./Icon.vue";
+import OutlineTreeNode from "./OutlineTreeNode.vue";
 
 const listEl = ref<HTMLElement | null>(null);
 const activeIndex = ref(0);
+const tree = computed(() => buildOutlineTree(outline.value));
 let scroller: HTMLElement | null = null;
 let raf = 0;
 
@@ -47,8 +50,10 @@ function ensureVisible(index: number) {
   const list = listEl.value;
   const el = list?.querySelector<HTMLElement>(`[data-idx="${index}"]`);
   if (!list || !el) return;
-  const top = el.offsetTop;
-  const bottom = top + el.offsetHeight;
+  const listRect = list.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  const top = list.scrollTop + elRect.top - listRect.top;
+  const bottom = top + elRect.height;
   if (top < list.scrollTop) list.scrollTop = Math.max(0, top - 6);
   else if (bottom > list.scrollTop + list.clientHeight) {
     list.scrollTop = bottom - list.clientHeight + 6;
@@ -161,23 +166,16 @@ onBeforeUnmount(() => {
       tabindex="0"
       role="listbox"
       aria-label="文档标题"
-      :aria-activedescendant="`outline-item-${activeIndex}`"
+      :aria-activedescendant="outline.length ? `outline-item-${activeIndex}` : undefined"
       @keydown="onKeydown"
     >
-      <div
-        v-for="(item, idx) in outline"
-        :id="`outline-item-${idx}`"
-        :key="`${item.line}-${item.text}`"
-        :data-idx="idx"
-        class="outline-item"
-        :class="[`lv${Math.min(item.level, 3)}`, { active: idx === activeIndex }]"
-        role="option"
-        :aria-selected="idx === activeIndex"
-        @click="select(idx)"
-      >
-        <span class="bar" />
-        <span class="label">{{ item.text }}</span>
-      </div>
+      <OutlineTreeNode
+        v-for="node in tree"
+        :key="`${node.index}-${node.item.line}`"
+        :node="node"
+        :active-index="activeIndex"
+        @select="select"
+      />
       <div v-if="!outline.length" class="outline-empty">
         当前文档还没有标题。用 # 加空格写一个小标题，它会出现在这里。
       </div>
