@@ -4676,6 +4676,7 @@ html[data-theme="dark"] .milkdown .ProseMirror blockquote.md-callout[data-callou
   position: relative;
 }
 
+/* 展开态箭头朝下，收起态翻向右侧 */
 .milkdown .md-fold-btn::before {
   content: "";
   width: 0;
@@ -4683,11 +4684,12 @@ html[data-theme="dark"] .milkdown .ProseMirror blockquote.md-callout[data-callou
   border-left: 5px solid var(--text-tertiary);
   border-top: 4px solid transparent;
   border-bottom: 4px solid transparent;
+  transform: rotate(90deg);
   transition: transform 120ms ease;
 }
 
 .milkdown .md-fold-btn.folded::before {
-  transform: rotate(90deg);
+  transform: rotate(0deg);
 }
 
 .milkdown h1:hover .md-fold-btn,
