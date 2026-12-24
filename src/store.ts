@@ -68,65 +68,12 @@ const LS_SERVER_AVATAR = "md-rust.server-avatar";
 const LS_SERVER_BASE = "md-rust.server-baseline";
 const LS_SERVER_CURSOR = "md-rust.server-cursor";
 const LS_ACCENT = "md-rust.accent";
-const LS_MODULE = "md-rust.module";
 
 export const isTauri = "__TAURI_INTERNALS__" in window;
 
 export type EditorMode = "source" | "rich";
 export type EditorWidth = "narrow" | "standard" | "wide" | "full";
 export type AccentTheme = "graphite" | "purple" | "blue" | "pink";
-
-/**
- * 工作台模块（活动栏图标）。
- * 侧栏跟着模块换内容，主区的标签行不受影响 —— 换模块不销毁已打开的会话。
- * 目前只有 notes 接了真实数据，其余三个是占位骨架。
- */
-export type WorkModule = "notes" | "files" | "terminal" | "search" | "secrets";
-
-export const WORK_MODULES: {
-  key: WorkModule;
-  label: string;
-  icon: string;
-  hint: string;
-  /** 侧栏空态里的一句话说明 */
-  blurb: string;
-}[] = [
-  {
-    key: "notes",
-    label: "笔记",
-    icon: "notes",
-    hint: "知识库目录（Ctrl+1）",
-    blurb: "本地知识库的目录树。",
-  },
-  {
-    key: "files",
-    label: "文件",
-    icon: "folder",
-    hint: "本地与远程工作区（Ctrl+2）",
-    blurb: "本地目录与已保存的 SSH / SFTP 连接会出现在这里。",
-  },
-  {
-    key: "terminal",
-    label: "终端",
-    icon: "terminal",
-    hint: "终端会话（Ctrl+3）",
-    blurb: "会话列表会出现在这里；终端本身在主区下沿的 Dock。",
-  },
-  {
-    key: "search",
-    label: "搜索",
-    icon: "search",
-    hint: "跨工作区搜索（Ctrl+4）",
-    blurb: "跨知识库与远程文件的全文搜索。",
-  },
-  {
-    key: "secrets",
-    label: "凭据",
-    icon: "key",
-    hint: "本地凭据库（Ctrl+5）",
-    blurb: "账号密码与 API Key，只存本机安装目录。",
-  },
-];
 
 /** 主题色候选：第一颗为默认的 Arke signal 橙（key 沿用 graphite 以兼容旧存储），其余三种只换主色。 */
 export const ACCENT_THEMES: {
@@ -167,8 +114,6 @@ export const state = reactive({
   editorWidth: "standard" as EditorWidth,
   sourceMode: false,
   readonly: true,
-  /** 活动栏当前模块：常驻入口，换模块只换侧栏 */
-  module: "notes" as WorkModule,
   railCollapsed: false,
   outlineOpen: false,
   saveState: "saved" as SaveState,
@@ -293,12 +238,6 @@ export function setAccent(accent: AccentTheme) {
   state.accent = accent;
   document.documentElement.dataset.accent = accent;
   localStorage.setItem(LS_ACCENT, accent);
-}
-
-/** 切换活动栏模块：只换侧栏，不动标签行与编辑器。 */
-export function setModule(module: WorkModule) {
-  state.module = module;
-  localStorage.setItem(LS_MODULE, module);
 }
 
 /** 色板里「默认」色点：默认强调色是 Arke signal 橙 */
@@ -1709,10 +1648,6 @@ export async function init() {
   setAccent(
     storedAccent && ACCENT_THEMES.some((t) => t.key === storedAccent) ? storedAccent : "graphite",
   );
-
-  const storedModule = localStorage.getItem(LS_MODULE) as WorkModule | null;
-  state.module =
-    storedModule && WORK_MODULES.some((m) => m.key === storedModule) ? storedModule : "notes";
 
   const storedWidth = localStorage.getItem(LS_ED_WIDTH) as EditorWidth | null;
   applyEditorWidth(

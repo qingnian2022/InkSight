@@ -9,6 +9,7 @@
 //! - `asset`      图片导入
 //! - `archive`    导入 / 导出（zip）
 //! - `git_sync`   git 多机同步
+//! - `template`   文档模板
 //! - `tray`       托盘常驻与窗口唤回
 //! - `util`       共享的文件 / 命名工具
 
@@ -17,13 +18,9 @@ mod archive;
 mod asset;
 mod doc;
 mod git_sync;
-mod localfs;
 mod node;
 mod pins;
-mod sftp;
-mod secrets;
 mod template;
-mod terminal;
 mod tray;
 mod util;
 mod vault;
@@ -74,10 +71,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        // 终端会话表：前端只拿 id，PTY 句柄留在后端
-        .manage(terminal::TermState::default())
-        // SFTP 连接表
-        .manage(sftp::SftpState::default())
         // 点 ✕ 不退出：隐藏窗口、进程驻留托盘；真正退出走托盘菜单「退出」
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -147,30 +140,6 @@ pub fn run() {
             template::template_delete,
             pins::pin_list,
             pins::pin_set,
-            terminal::term_open,
-            terminal::term_write,
-            terminal::term_resize,
-            terminal::term_close,
-            terminal::term_history,
-            sftp::sftp_connect,
-            sftp::sftp_list,
-            sftp::sftp_download,
-            sftp::sftp_disconnect,
-            sftp::sftp_profiles_load,
-            sftp::sftp_profiles_save,
-            sftp::sftp_rename,
-            sftp::sftp_remove,
-            sftp::sftp_cancel,
-            sftp::sftp_mkdir,
-            secrets::secrets_list,
-            secrets::secrets_save,
-            secrets::secrets_remove,
-            secrets::secrets_location,
-            localfs::local_list,
-            localfs::local_mkdir,
-            localfs::local_remove,
-            localfs::local_read_text,
-            localfs::local_write_text,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2,7 +2,6 @@ import { createApp } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import "md-editor-v3/lib/style.css";
 import "md-editor-v3/lib/preview.css";
-import "@xterm/xterm/css/xterm.css";
 import "@fontsource/jetbrains-mono/latin-700.css";
 import "./styles/tokens.css";
 import "./styles/app.css";

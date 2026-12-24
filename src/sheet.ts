@@ -1,4 +1,3 @@
-import { invoke } from "@tauri-apps/api/core";
 import { reactive } from "vue";
 import { notify } from "./store";
 
@@ -134,54 +133,13 @@ export const sheetStore = reactive({
   saving: false,
 });
 
-export function openSheetInDialog(path: string, name: string, text: string) {
-  sheetStore.path = path;
-  sheetStore.name = name;
-  sheetStore.rows = normalize(parseCsv(text));
-  sheetStore.widths = loadWidths(path, sheetStore.rows[0]?.length ?? 1);
-  sheetStore.cursorRow = 0;
-  sheetStore.cursorCol = 0;
-  sheetStore.anchorRow = 0;
-  sheetStore.anchorCol = 0;
-  sheetStore.mode = "file";
-  sheetStore.open = true;
-}
-
-export async function openLocalSheet(path: string, name: string) {
-  sheetStore.loading = true;
-  try {
-    const text = await invoke<string>("local_read_text", { path });
-    openSheetInDialog(path, name, text);
-  } catch (err) {
-    notify(String(err));
-  } finally {
-    sheetStore.loading = false;
-  }
-}
-
 export async function saveSheet() {
-  if (sheetStore.mode === "inline") {
-    inlineApply?.(normalize(sheetStore.rows));
-    inlineApply = null;
-    sheetStore.mode = "file";
-    sheetStore.open = false;
-    notify("表格已更新");
-    return;
-  }
-  if (!sheetStore.path) return;
-  sheetStore.saving = true;
-  try {
-    await invoke("local_write_text", {
-      path: sheetStore.path,
-      content: serializeCsv(normalize(sheetStore.rows)),
-    });
-    sheetStore.open = false;
-    notify("已保存：" + sheetStore.name);
-  } catch (err) {
-    notify(String(err));
-  } finally {
-    sheetStore.saving = false;
-  }
+  if (sheetStore.mode !== "inline") return;
+  inlineApply?.(normalize(sheetStore.rows));
+  inlineApply = null;
+  sheetStore.mode = "file";
+  sheetStore.open = false;
+  notify("表格已更新");
 }
 
 export function isNumeric(value: string) {

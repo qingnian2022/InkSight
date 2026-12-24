@@ -12,7 +12,7 @@ import {
   setTheme,
   state,
 } from "../store";
-import { closeSettings, setFeature, settingsStore, type FeatureKey } from "../settings";
+import { closeSettings, settingsStore } from "../settings";
 import Icon from "./Icon.vue";
 import SyncMenu from "./SyncMenu.vue";
 
@@ -47,16 +47,8 @@ async function repairImages() {
 }
 
 /**
- * 设置：功能开放 / 同步 / 账号。
- * 标题栏只留一个齿轮入口，同步与账号都收进这里，chrome 不再被两个 popover 占位。
+ * 设置：外观 / 维护 / 同步 / 账号。
  */
-const FEATURES: { key: FeatureKey; label: string; desc: string }[] = [
-  { key: "files", label: "文件 / SFTP", desc: "本地与远程文件管理，可拖拽下载" },
-  { key: "terminal", label: "终端", desc: "内置 PowerShell 会话" },
-  { key: "search", label: "搜索", desc: "跨工作区搜索（尚未接入）" },
-  { key: "secrets", label: "凭据", desc: "账号密码与 API Key，加密存在安装目录" },
-];
-
 function onKey(event: KeyboardEvent) {
   // 账号弹窗叠在设置之上，它开着时 Esc 只关它自己
   if (event.key !== "Escape" || !settingsStore.open || state.accountOpen) return;
@@ -148,38 +140,6 @@ function pickAccent(key: (typeof ACCENT_THEMES)[number]["key"], event: MouseEven
             <small>把笔记里的小图内嵌进 .md，避免同步后不显示</small>
           </div>
           <button class="settings-btn" @click="repairImages">开始修复</button>
-        </div>
-      </section>
-
-      <section class="settings-sec">
-        <h3>功能开放</h3>
-        <p class="settings-hint">
-          关闭的模块不会出现在左侧活动栏；只留笔记时，活动栏整条隐藏。
-        </p>
-
-        <div v-for="item in FEATURES" :key="item.key" class="settings-row">
-          <div class="settings-row-text">
-            <span>{{ item.label }}</span>
-            <small>{{ item.desc }}</small>
-          </div>
-          <button
-            class="set-switch"
-            :class="{ on: settingsStore.features[item.key] }"
-            role="switch"
-            :aria-checked="settingsStore.features[item.key]"
-            :aria-label="item.label"
-            @click="setFeature(item.key, !settingsStore.features[item.key])"
-          >
-            <span />
-          </button>
-        </div>
-
-        <div class="settings-row static">
-          <div class="settings-row-text">
-            <span>笔记</span>
-            <small>始终开启</small>
-          </div>
-          <span class="settings-tag">默认</span>
         </div>
       </section>
 

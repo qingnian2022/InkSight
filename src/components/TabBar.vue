@@ -13,7 +13,6 @@ function placeIndicator(withMotion = false) {
   const tab = trackEl.value?.querySelector<HTMLElement>(".tab.active");
   const indicator = indicatorEl.value;
   if (!tab || !indicator) return;
-  // 模块切走（v-show 隐藏）时宽度为 0，等回到笔记区再摆
   if (tab.offsetWidth <= 0) return;
   slideTabIndicator(indicator, tab.offsetLeft, tab.offsetWidth, withMotion);
 }
@@ -24,13 +23,12 @@ watch(
     state.activePath,
     state.tabs.length,
     state.tabs.map((t) => `${t.path}\u0001${t.name}\u0001${t.dirty ? 1 : 0}`).join("\u0002"),
-    state.module,
     state.railCollapsed,
   ],
   async (now, prev) => {
     const activeChanged = !prev || now[0] !== prev[0];
     await nextTick();
-    requestAnimationFrame(() => placeIndicator(activeChanged && state.module === "notes"));
+    requestAnimationFrame(() => placeIndicator(activeChanged));
   },
 );
 

@@ -3,7 +3,6 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setAutoSave, state } from "../store";
 import { pulse } from "../ui/motion";
-import ActivityRail from "./ActivityRail.vue";
 import Icon from "./Icon.vue";
 
 /** 自动保存开关：切换后让滑块弹一下（anime.js spring） */
@@ -62,8 +61,6 @@ onBeforeUnmount(() => {
       <img class="titlebar-logo" src="/app-icon.png" alt="" draggable="false" />
       <span class="titlebar-title" data-tauri-drag-region>Inksight</span>
     </div>
-
-    <ActivityRail />
 
     <div class="titlebar-controls">
       <button
