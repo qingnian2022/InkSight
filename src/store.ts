@@ -682,13 +682,17 @@ function collectMarkdown(nodes: FsNode[], out: string[] = []): string[] {
 }
 
 /**
- * 服务器同步：和 git 一样「先提交本地，再拉取远端」。
- *
- * 1. 推送：只传 baseline 指纹变过的文件；基线里有、本地没有的写墓碑（改名会识别成「删旧 + 新增」）
- * 2. 拉取：按游标取增量，墓碑则把本地文件移到回收站
+ * 服务器同步：
+ * 1. 推送（始终执行）：只传 baseline 指纹变过的文件；基线里有、本地没有的写墓碑（改名会识别成「删旧 + 新增」）
+ * 2. 拉取（仅手动同步）：按游标取增量，墓碑则把本地文件移到回收站
  * 3. 重建 baseline：记录指纹 + 服务端版本
+ *
+ * 自动同步只推不拉（pull=false）：不读远端增量、也不推进游标，避免后台把云端改动悄悄写进本地。
  */
-async function syncViaServer(): Promise<{ ok: boolean; message: string; changed: number }> {
+async function syncViaServer(
+  opts: { pull?: boolean } = {},
+): Promise<{ ok: boolean; message: string; changed: number }> {
+  const pull = opts.pull !== false;
   const url = state.serverUrl.trim();
   const token = state.serverToken.trim();
   if (!url || !token) throw new Error("未配置同步服务器或未登录");
@@ -750,50 +754,54 @@ async function syncViaServer(): Promise<{ ok: boolean; message: string; changed:
     if (movedTo) renamed += 1;
   }
 
-  // ---------- 3) 拉取远端增量 ----------
-  const result = await serverPull(url, token, state.serverCursor);
-  for (const note of result.notes) {
-    versions[note.path] = note.version;
+  // ---------- 3) 拉取远端增量（仅手动同步） ----------
+  let cursor: number | null = null;
+  if (pull) {
+    const result = await serverPull(url, token, state.serverCursor);
+    cursor = result.cursor;
+    for (const note of result.notes) {
+      versions[note.path] = note.version;
 
-    if (note.deleted) {
+      if (note.deleted) {
+        let local = "";
+        let exists = true;
+        try {
+          local = await readDoc(note.path);
+        } catch {
+          exists = false;
+        }
+        if (!exists) continue;
+
+        const base = baseline[note.path];
+        if (!base || base.fp === fingerprint(local)) {
+          await trashNode(state.root, note.path);
+          dropTab(note.path);
+          pulled += 1;
+        } else {
+          // 本地也改过：保留本地，下一轮推送会把它复活
+          conflicts += 1;
+        }
+        continue;
+      }
+
       let local = "";
-      let exists = true;
       try {
         local = await readDoc(note.path);
       } catch {
-        exists = false;
+        local = "";
       }
-      if (!exists) continue;
+      if (local === note.content) continue;
 
       const base = baseline[note.path];
-      if (!base || base.fp === fingerprint(local)) {
-        await trashNode(state.root, note.path);
-        dropTab(note.path);
+      const untouched = !local || (base && base.fp === fingerprint(local));
+      if (untouched) {
+        await writeDoc(note.path, note.content);
         pulled += 1;
       } else {
-        // 本地也改过：保留本地，下一轮推送会把它复活
+        // 两边都改过：保留本地，不生成副本；下一轮推送以本地覆盖服务端
         conflicts += 1;
+        conflictRemote.set(note.path, note.content);
       }
-      continue;
-    }
-
-    let local = "";
-    try {
-      local = await readDoc(note.path);
-    } catch {
-      local = "";
-    }
-    if (local === note.content) continue;
-
-    const base = baseline[note.path];
-    const untouched = !local || (base && base.fp === fingerprint(local));
-    if (untouched) {
-      await writeDoc(note.path, note.content);
-      pulled += 1;
-    } else {
-      // 两边都改过：保留本地，不生成副本；下一轮推送以本地覆盖服务端
-      conflicts += 1;
-      conflictRemote.set(note.path, note.content);
     }
   }
 
@@ -811,10 +819,13 @@ async function syncViaServer(): Promise<{ ok: boolean; message: string; changed:
     }
   }
   writeBaseline(nextBaseline);
-  state.serverCursor = result.cursor;
-  localStorage.setItem(LS_SERVER_CURSOR, String(result.cursor));
+  if (pull && cursor !== null) {
+    state.serverCursor = cursor;
+    localStorage.setItem(LS_SERVER_CURSOR, String(cursor));
+  }
 
-  const parts = [`↑${pushed}`, `↓${pulled}`];
+  const parts = [`↑${pushed}`];
+  if (pull) parts.push(`↓${pulled}`);
   if (removed) parts.push(`删${removed}${renamed ? `（改名${renamed}）` : ""}`);
   if (conflicts) parts.push(`冲突${conflicts}（保留本地）`);
   return { ok: true, message: `服务器：${parts.join(" ")}`, changed: pushed + pulled };
@@ -1009,11 +1020,11 @@ export function serverConfigured(): boolean {
 /**
  * 真·同步入口：按当前通道执行，两个都开时先 git 再服务器。
  *
- * `manual` 决定 git 是否允许拉取合并：
- * - 自动同步（防抖 / 启动）：只 `commit + push`，**绝不 pull**；
- * - 手动同步（用户点「立即同步」）：先 `pull --rebase` 合入云端，再推送。
+ * `manual` 决定是否允许从远端拉取合并：
+ * - 自动同步（防抖 / 启动）：只 `commit + push`（服务器通道同样只推不拉），**绝不拉取远端到本地**；
+ * - 手动同步（用户点「同步」按钮）：先 `pull --rebase` / 拉取远端增量合入本地，再推送。
  *
- * 自动路径如果也 rebase，云端内容会被拉进工作区，随后被服务器通道当成
+ * 自动路径如果也拉取，云端内容会被拉进工作区，随后被服务器通道当成
  * 「本地新增改动」再推一遍，两条通道互相回声覆盖——这正是要避免的。
  */
 export async function syncAll(opts: { manual?: boolean } = {}) {
@@ -1038,7 +1049,7 @@ export async function syncAll(opts: { manual?: boolean } = {}) {
       failed = failed || !res.ok;
     }
     if (useServer) {
-      const res = await syncViaServer();
+      const res = await syncViaServer({ pull: manual });
       messages.push(res.message);
     }
     state.syncMessage = messages.join(" · ");
