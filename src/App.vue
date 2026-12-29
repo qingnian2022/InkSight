@@ -53,6 +53,7 @@ import {
   trashPath,
 } from "./store";
 import { isSpreadsheetPath } from "./api";
+import { openSettings } from "./settings";
 
 /** 表格命令按需加载：prosemirror 体系不进首屏 */
 function tableCmd(cmd: TableCmd) {
@@ -130,6 +131,9 @@ function onKeydown(event: KeyboardEvent) {
   } else if (key === "o" && event.shiftKey) {
     event.preventDefault();
     state.outlineOpen = !state.outlineOpen;
+  } else if (event.key === "," && !event.shiftKey) {
+    event.preventDefault();
+    openSettings();
   }
 }
 

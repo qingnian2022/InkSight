@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setAutoSave, state } from "../store";
-import { pulse } from "../ui/motion";
 import Icon from "./Icon.vue";
 
-/** 自动保存开关：切换后让滑块弹一下（anime.js spring） */
+/** 自动保存开关：只保留滑块自身的过渡，不缩放整颗按钮 */
 function toggleAutoSave() {
   setAutoSave(!state.autoSave);
-  void nextTick(() => pulse(document.querySelector(".as-slider")));
 }
 
 /**
@@ -64,13 +62,16 @@ onBeforeUnmount(() => {
 
     <div class="titlebar-controls">
       <button
+        type="button"
         class="as-toggle"
+        role="switch"
+        :aria-checked="state.autoSave"
+        aria-label="自动保存"
         :title="state.autoSave ? '自动保存：开（停止输入约 0.8 秒写盘）' : '自动保存：关（Ctrl+S 手动写盘）'"
-        :aria-pressed="state.autoSave"
         @click="toggleAutoSave"
       >
         <span>自动保存</span>
-        <span class="as-slider" :class="{ on: state.autoSave }" />
+        <span class="as-slider" :class="{ on: state.autoSave }" aria-hidden="true" />
       </button>
 
       <!-- 窗口按钮统一放右侧，顺序遵循 Windows：最小化 / 最大化 / 关闭 -->

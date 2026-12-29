@@ -24,6 +24,8 @@ const treeEl = ref<HTMLElement | null>(null);
 const searchEl = ref<HTMLInputElement | null>(null);
 const query = ref("");
 const focusIndex = ref(-1);
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+const searchShortcut = isMac ? "⌘K" : "Ctrl K";
 
 /* ---------- 目录搜索：扁平遍历整棵树，自动保留命中文件及其上级目录 ---------- */
 type TreeRow = { node: FsNode; depth: number; key: string; pinnedCopy: boolean };
@@ -63,6 +65,10 @@ function focusSearch() {
 }
 
 function onGlobalKey(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  const target = event.target as Element | null;
+  // 弹窗打开时，不让全局搜索快捷键把焦点抢到遮罩后面
+  if (target?.closest?.('[role="dialog"]')) return;
   if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
     event.preventDefault();
     focusSearch();
@@ -302,14 +308,15 @@ const rowsWithSep = computed(() => {
     <div class="rail-head">
       <button
         class="vault-switch"
-        title="我的知识库（内置数据目录），点击在资源管理器中打开"
+        title="在文件资源管理器中打开知识库目录"
+        aria-label="我的知识库，在文件资源管理器中打开"
         @click="openDataFolder"
       >
-        <span class="vault-avatar">
+        <span class="vault-avatar" aria-hidden="true">
           <Icon name="folder" :size="14" />
         </span>
         <span>我的知识库</span>
-        <Icon name="chevron" :size="12" class="chev" />
+        <Icon name="external" :size="12" class="chev" aria-hidden="true" />
       </button>
       <span class="rail-head-spacer" />
       <button class="tool-btn accent" title="新建文档 Ctrl+N" aria-label="新建文档" @click="() => newDoc()">
@@ -330,18 +337,19 @@ const rowsWithSep = computed(() => {
     </div>
 
     <label class="tree-search">
-      <Icon name="search" :size="13" />
+      <Icon name="search" :size="13" aria-hidden="true" />
       <input
         ref="searchEl"
         v-model="query"
         type="text"
         placeholder="搜索文档…"
+        aria-label="搜索文档"
         autocomplete="off"
         spellcheck="false"
         @keydown.esc.stop="clearSearch"
         @keydown.down.prevent="treeEl?.focus()"
       />
-      <kbd>⌘K</kbd>
+      <kbd aria-hidden="true">{{ searchShortcut }}</kbd>
     </label>
 
     <div
@@ -362,6 +370,7 @@ const rowsWithSep = computed(() => {
           role="treeitem"
           :data-path="row.node.isVirtual ? undefined : row.node.path"
           :aria-expanded="row.node.isDir ? state.expanded.has(row.node.path) : undefined"
+          :aria-selected="!row.pinnedCopy && row.node.path === state.activePath"
           :class="{
             dragging: drag?.path === row.node.path,
             'drop-ok': !!drop?.ok && drop.highlight === row.node.path,
@@ -454,8 +463,11 @@ const rowsWithSep = computed(() => {
       </TransitionGroup>
     </div>
 
-    <div class="rail-footer">
-      {{ state.root || "数据目录初始化中…" }}{{ state.dataFallback ? "（AppData 降级）" : "" }}
+    <div class="rail-footer" :title="state.root || '数据目录初始化中…'">
+      <span class="rail-path">
+        {{ state.root || "数据目录初始化中…" }}{{ state.dataFallback ? "（AppData 降级）" : "" }}
+      </span>
+      <span class="rail-dot" :class="{ ready: !!state.root }" aria-hidden="true" />
     </div>
     <Teleport to="body">
       <div

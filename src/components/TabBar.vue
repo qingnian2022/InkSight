@@ -12,8 +12,12 @@ const indicatorEl = ref<HTMLElement | null>(null);
 function placeIndicator(withMotion = false) {
   const tab = trackEl.value?.querySelector<HTMLElement>(".tab.active");
   const indicator = indicatorEl.value;
-  if (!tab || !indicator) return;
-  if (tab.offsetWidth <= 0) return;
+  if (!indicator) return;
+  // 空态（没有打开任何文档）时隐藏指示条，否则会残留上一次的胶囊
+  if (!tab || tab.offsetWidth <= 0) {
+    indicator.style.opacity = "0";
+    return;
+  }
   slideTabIndicator(indicator, tab.offsetLeft, tab.offsetWidth, withMotion);
 }
 
@@ -37,6 +41,27 @@ function onTabAux(event: MouseEvent, path: string) {
   if (event.button !== 1) return;
   event.preventDefault();
   void closeTab(path);
+}
+
+/** 标签键盘操作：左右 / Home / End 在标签间移动焦点，Enter / 空格激活 */
+function onTabKey(event: KeyboardEvent, path: string) {
+  if (event.target !== event.currentTarget) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    activate(path);
+    return;
+  }
+  const tabs = Array.from(trackEl.value?.querySelectorAll<HTMLElement>(".tab") ?? []);
+  if (!tabs.length) return;
+  const idx = tabs.findIndex((el) => el.dataset.path === path);
+  let next = -1;
+  if (event.key === "ArrowRight") next = (idx + 1) % tabs.length;
+  else if (event.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = tabs.length - 1;
+  if (next < 0) return;
+  event.preventDefault();
+  tabs[next]?.focus();
 }
 
 /* ---------- 细滚动条：覆盖在标签栏底部，不占高度 ---------- */
@@ -211,16 +236,26 @@ function onBarDoubleClick(event: MouseEvent) {
         class="tab"
         :class="{ active: tab.path === state.activePath, dirty: tab.dirty, 'xlsx-tab': tab.kind === 'xlsx' }"
         role="tab"
+        :data-path="tab.path"
+        :tabindex="tab.path === state.activePath ? 0 : -1"
         :aria-selected="tab.path === state.activePath"
+        :aria-label="`${tab.name}${tab.dirty ? '，未保存' : ''}`"
         :title="tab.path"
         @click="activate(tab.path)"
         @auxclick="onTabAux($event, tab.path)"
+        @keydown="onTabKey($event, tab.path)"
       >
-        <Icon :name="tab.kind === 'xlsx' ? 'table' : 'file'" :size="14" />
-        <span v-if="tab.dirty" class="dot" title="未保存" />
-        <span class="name" :data-text="tab.name"><span class="name-text">{{ tab.name }}</span></span>
-        <button class="close" aria-label="关闭文件" title="关闭 Ctrl+W" @click.stop="closeTab(tab.path)">
-          <Icon name="close" :size="11" />
+        <Icon :name="tab.kind === 'xlsx' ? 'table' : 'file'" :size="14" aria-hidden="true" />
+        <span v-if="tab.dirty" class="dot" title="未保存" aria-hidden="true" />
+        <span class="name" :data-text="tab.name" aria-hidden="true"><span class="name-text">{{ tab.name }}</span></span>
+        <button
+          class="close"
+          :tabindex="tab.path === state.activePath ? 0 : -1"
+          :aria-label="`关闭 ${tab.name}`"
+          title="关闭 Ctrl+W"
+          @click.stop="closeTab(tab.path)"
+        >
+          <Icon name="close" :size="11" aria-hidden="true" />
         </button>
       </div>
       </TransitionGroup>

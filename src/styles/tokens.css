@@ -19,7 +19,7 @@
   --accent-hover: #a8370a;
   --accent-2: #fb923c;
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --accent-ink: #c2410c;
+  --accent-ink: #9a3412;
   --on-solid: #ffffff;
 
   /* 编辑光标宽度：正文自绘 macOS 风格光标 3px；代码块 / 源码模式 CodeMirror 光标同步用 3px */
@@ -71,13 +71,14 @@
   /* ---------- 文字三档：ink #1b1b1b，muted 78% / subtle 63% ---------- */
   --text-primary: #1b1b1b;
   --text-secondary: #4c4c4c;
-  --text-tertiary: #6e6e6e;
+  --text-tertiary: #5e5e5e;
 
   /* ---------- 玻璃细线：line 10% / line-strong 22% ---------- */
   --border: rgba(20, 20, 20, 0.1);
   --border-strong: rgba(20, 20, 20, 0.22);
 
-  --focus: color-mix(in srgb, var(--accent) 45%, transparent);
+  /* 键盘焦点环：实色 accent，保证在亚克力浅底上仍 >= 3:1 */
+  --focus: var(--accent);
 
   /* ---------- 语义色：Arke danger #c4314b / synced #107c10 ---------- */
   --success: #107c10;
@@ -179,19 +180,19 @@
 :root[data-accent="purple"] {
   --accent: #6d5df2;
   --accent-hover: #5a49de;
-  --accent-ink: #5a49de;
+  --accent-ink: #4e3fd0;
 }
 
 :root[data-accent="blue"] {
   --accent: #2f7bff;
   --accent-hover: #1c5fd8;
-  --accent-ink: #1c5fd8;
+  --accent-ink: #1554c4;
 }
 
 :root[data-accent="pink"] {
   --accent: #e0558b;
   --accent-hover: #cc3f76;
-  --accent-ink: #cc3f76;
+  --accent-ink: #a12a5a;
 }
 
 /* ============================================================
@@ -204,7 +205,9 @@
   --accent-2: #fdba74;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-ink: #fb923c;
-  --focus: color-mix(in srgb, var(--accent) 50%, transparent);
+  /* 深色下主按钮是亮橙底，用深色文字而不是白字（白字对比度仅 2.26:1） */
+  --on-solid: #1a1208;
+  --focus: var(--accent);
 
   --glass-shadow: 0 24px 60px -22px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.32);
   --glass-shadow-sm: 0 12px 30px -16px rgba(0, 0, 0, 0.58), 0 1px 4px rgba(0, 0, 0, 0.28);
@@ -245,7 +248,7 @@
 
   --text-primary: #cdd0d5;
   --text-secondary: #a3a6ac;
-  --text-tertiary: #7f8288;
+  --text-tertiary: #92959c;
 
   --success: #6ccb5f;
   --warning: #f2c661;

@@ -91,8 +91,14 @@ const path = computed(() => {
 
 <template>
   <footer class="statusbar" :class="{ dirty: state.saveState === 'dirty' }">
-    <button class="status-settings" title="设置" aria-label="设置" @click="onSettingsClick">
-      <Icon name="settings" :size="14" />
+    <button
+      class="status-settings"
+      title="设置 Ctrl+,"
+      aria-label="设置"
+      aria-haspopup="dialog"
+      @click="onSettingsClick"
+    >
+      <Icon name="settings" :size="14" aria-hidden="true" />
     </button>
     <span class="status-sep" />
 

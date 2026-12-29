@@ -1495,3 +1495,44 @@ html body .rich-editor .milkdown .ProseMirror blockquote.md-callout[data-callout
     transition-duration: 0.001ms !important;
   }
 }
+
+/* 降低透明度：按系统辅助功能设置回退为不透明纸面，去掉毛玻璃 */
+@media (prefers-reduced-transparency: reduce) {
+  * {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  :root {
+    --surface: #fbfbfb;
+    --surface-sunken: #f3f3f3;
+    --titlebar-bg: #f3f3f3;
+    --overlay-bg: #ffffff;
+  }
+
+  :root[data-theme="dark"] {
+    --surface: #1e1f22;
+    --surface-sunken: #141518;
+    --titlebar-bg: #1a1b1e;
+    --overlay-bg: #222326;
+  }
+}
+
+/* 增强对比度：加粗弱文字、边线和键盘焦点环 */
+@media (prefers-contrast: more) {
+  :root {
+    --text-tertiary: #4a4a4a;
+    --border: rgba(20, 20, 20, 0.24);
+    --border-strong: rgba(20, 20, 20, 0.42);
+  }
+
+  :root[data-theme="dark"] {
+    --text-tertiary: #b4b7bd;
+    --border: rgba(205, 208, 213, 0.24);
+    --border-strong: rgba(205, 208, 213, 0.42);
+  }
+
+  :focus-visible {
+    box-shadow: 0 0 0 2px var(--surface-solid), 0 0 0 5px var(--accent);
+  }
+}

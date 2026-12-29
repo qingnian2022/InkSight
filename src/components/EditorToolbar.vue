@@ -175,7 +175,7 @@ onBeforeUnmount(() => {
       >
         <Icon name="code-inline" :size="20" />
       </button>
-      <button class="md-tb-item" title="链接 Ctrl+K" aria-label="链接" @click="formatCommands.link">
+      <button class="md-tb-item" title="链接" aria-label="链接" @click="formatCommands.link">
         <Icon name="link" :size="20" />
       </button>
 

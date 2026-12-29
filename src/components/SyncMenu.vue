@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { openConfirm } from "../ui/confirmPrompt";
+import { slideTabIndicator } from "../ui/motion";
 import Icon from "./Icon.vue";
 import {
   isTauri,
@@ -100,6 +101,60 @@ const modeOptions = [
   },
 ];
 
+/* ---------- 同步方式选中指示条：与文档标签同一套 anime.js 弹簧滑动（left / width，900ms spring） ---------- */
+const modeEl = ref<HTMLElement | null>(null);
+const modeIndicatorEl = ref<HTMLElement | null>(null);
+let modeResizeObs: ResizeObserver | null = null;
+let modeResizeTimer = 0;
+
+function placeModeIndicator(withMotion = false) {
+  const ind = modeIndicatorEl.value;
+  if (!ind) return;
+  const active = modeEl.value?.querySelector<HTMLElement>(".sync-mode-btn.active");
+  if (!active || active.offsetWidth <= 0) {
+    ind.style.opacity = "0";
+    return;
+  }
+  slideTabIndicator(ind, active.offsetLeft, active.offsetWidth, withMotion);
+}
+
+function observeMode(el: HTMLElement | null) {
+  modeResizeObs?.disconnect();
+  modeResizeObs = null;
+  if (!el || !("ResizeObserver" in window)) return;
+  let lastW = el.clientWidth;
+  modeResizeObs = new ResizeObserver(() => {
+    const w = el.clientWidth;
+    if (w === lastW) return;
+    lastW = w;
+    placeModeIndicator(false);
+  });
+  modeResizeObs.observe(el);
+}
+
+watch(
+  () => state.syncMode,
+  async (now, prev) => {
+    if (!prev || now === prev) return;
+    await nextTick();
+    requestAnimationFrame(() => placeModeIndicator(true));
+  },
+);
+
+// 同步面板从关闭 → 打开时，.sync-mode 节点才出现；出现后无动画对齐一次
+watch(
+  modeEl,
+  (el) => {
+    observeMode(el);
+    if (!el) return;
+    placeModeIndicator(false);
+    requestAnimationFrame(() => placeModeIndicator(false));
+    window.clearTimeout(modeResizeTimer);
+    modeResizeTimer = window.setTimeout(() => placeModeIndicator(false), 260);
+  },
+  { flush: "post" },
+);
+
 function relTime(ts: number): string {
   if (!ts) return "";
   const diff = Date.now() - ts;
@@ -180,12 +235,22 @@ onMounted(() => {
   document.addEventListener("pointerdown", onDocPointerDown, true);
   document.addEventListener("keydown", onKeydown);
   // 内联在设置页里时没有「打开」这个动作，挂载即刷新一次状态
-  if (props.inline) void refreshSyncStatus();
+  if (props.inline) {
+    void refreshSyncStatus();
+    observeMode(modeEl.value);
+    placeModeIndicator(false);
+    requestAnimationFrame(() => placeModeIndicator(false));
+    window.clearTimeout(modeResizeTimer);
+    modeResizeTimer = window.setTimeout(() => placeModeIndicator(false), 260);
+  }
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocPointerDown, true);
   document.removeEventListener("keydown", onKeydown);
+  modeResizeObs?.disconnect();
+  modeResizeObs = null;
+  window.clearTimeout(modeResizeTimer);
 });
 </script>
 
@@ -218,10 +283,12 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
-      <div class="sync-mode" role="group" aria-label="同步方式">
+      <div ref="modeEl" class="sync-mode" role="group" aria-label="同步方式">
+        <span ref="modeIndicatorEl" class="sync-mode-indicator" aria-hidden="true" />
         <button
           v-for="m in modeOptions"
           :key="m.key"
+          type="button"
           class="sync-mode-btn"
           :class="{ active: state.syncMode === m.key }"
           :aria-pressed="state.syncMode === m.key"
@@ -279,11 +346,12 @@ onBeforeUnmount(() => {
         </button>
 
         <button
-          v-if="gitEnabled"
+          v-if="gitEnabled && !props.inline"
           class="sync-auto"
+          role="switch"
           :class="{ on: state.syncAuto }"
           :disabled="!st?.hasRemote"
-          :aria-pressed="state.syncAuto"
+          :aria-checked="state.syncAuto"
           aria-label="自动同步"
           title="自动同步：写盘约 5 秒后提交并推送（只推不拉，拉取请点「同步」）"
           @click="setSyncAuto(!state.syncAuto)"
@@ -300,12 +368,19 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="sync-foot">
+        <span
+          v-if="serverEnabled"
+          class="sync-avatar"
+          :title="state.serverToken ? state.serverEmail : '未登录'"
+        >{{ avatarInitial }}</span>
+
         <template v-if="gitEnabled && (!st?.hasRemote || editingRemote)">
           <input
             v-model="remoteInput"
             class="sync-input"
             spellcheck="false"
             placeholder="仓库地址（gitee / github）"
+            aria-label="远程仓库地址"
             @keydown.enter="connect"
           />
           <button
@@ -325,12 +400,6 @@ onBeforeUnmount(() => {
         </template>
 
         <span v-else class="sync-host" :title="state.serverEmail">{{ accountLabel }}</span>
-
-        <span
-          v-if="serverEnabled"
-          class="sync-avatar"
-          :title="state.serverToken ? state.serverEmail : '未登录'"
-        >{{ avatarInitial }}</span>
       </div>
     </div>
   </div>
