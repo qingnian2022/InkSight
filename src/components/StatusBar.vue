@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { isUntitledPath, saveActive, state, toggleReadonly } from "../store";
+import { activeTab, isUntitledPath, saveActive, state, toggleReadonly } from "../store";
 import { checkForUpdates, updateState } from "../update";
 import { openSettings } from "../settings";
 import { pulse } from "../ui/motion";
@@ -45,6 +45,29 @@ const statusText = computed(() => {
 
 const dotClass = computed(() => (state.saveState === "saved" ? "" : state.saveState));
 const chars = computed(() => state.charCount.toLocaleString("zh-CN"));
+const isXlsx = computed(() => activeTab.value?.kind === "xlsx");
+
+const xlsxSummary = computed(() => {
+  const x = state.xlsx;
+  if (!x) return "正在读取工作簿…";
+  if (x.loading) return `工作表 ${x.sheetIndex}/${x.sheets} · 读取中…`;
+  return `工作表 ${x.sheetIndex}/${x.sheets} · ${x.sheetName} · ${x.rows} 行 × ${x.cols} 列${
+    x.truncated ? "（已截断）" : ""
+  }`;
+});
+
+function formatSize(bytes: number): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const xlsxTitle = computed(() => {
+  const x = state.xlsx;
+  if (!x) return "只读预览：不会修改原文件";
+  return `只读预览：不会修改原文件 · ${formatSize(x.size)} · ${x.sheets} 个工作表`;
+});
 const path = computed(() => {
   const full = state.activePath;
   if (!full) return "";
@@ -65,7 +88,11 @@ const path = computed(() => {
     </button>
     <span class="status-sep" />
 
-    <button class="status-btn" title="点击立即保存 Ctrl+S" @click="saveActive">
+    <span v-if="isXlsx" class="status-btn status-xlsx-ro" :title="xlsxTitle">
+      <span class="status-dot xstatus-ro" />
+      <span class="status-text">只读预览</span>
+    </span>
+    <button v-else class="status-btn" title="点击立即保存 Ctrl+S" @click="saveActive">
       <span class="status-dot" :class="dotClass" />
       <span class="status-text" :class="{ error: state.saveState === 'error' }">
         {{ statusText }}
@@ -75,7 +102,7 @@ const path = computed(() => {
     <span class="status-sep" />
 
     <button
-      v-if="state.activePath && state.editorMode === 'source'"
+      v-if="state.activePath && state.editorMode === 'source' && !isXlsx"
       class="status-btn readonly-btn"
       :title="state.readonly ? '切换为可编辑（Ctrl+Shift+E）' : '切换为只读（Ctrl+Shift+E）'"
       :aria-pressed="state.readonly"
@@ -85,7 +112,12 @@ const path = computed(() => {
     </button>
 
     <div class="status-group grow">
-      <span>{{ chars }} 字</span>
+      <template v-if="isXlsx">
+        <span class="status-text xlsx-summary" :title="xlsxSummary">{{ xlsxSummary }}</span>
+      </template>
+      <template v-else>
+        <span>{{ chars }} 字</span>
+      </template>
       <template v-if="state.notice">
         <span>·</span>
         <span class="status-text notice" :title="state.notice">{{ state.notice }}</span>
@@ -99,10 +131,15 @@ const path = computed(() => {
     <div class="status-group">
       <span v-if="path" class="path" :title="state.activePath">{{ path }}</span>
       <span v-if="path" class="status-sep" />
-      <span v-if="path">行 {{ state.cursor.line }}，列 {{ state.cursor.col }}</span>
-      <span v-if="path" class="status-sep" />
-      <span>UTF-8</span>
-      <span>LF</span>
+      <template v-if="isXlsx">
+        <span>XLSX</span>
+      </template>
+      <template v-else-if="path">
+        <span>行 {{ state.cursor.line }}，列 {{ state.cursor.col }}</span>
+        <span class="status-sep" />
+        <span>UTF-8</span>
+        <span>LF</span>
+      </template>
       <span v-if="appVersion" class="status-sep" />
       <span v-if="appVersion" class="ver">v{{ appVersion }}</span>
       <button

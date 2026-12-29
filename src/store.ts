@@ -7,10 +7,13 @@ import {
   dataDir,
   errorText,
   exportDocInlined,
+  exportFile,
   exportZip,
   fileName,
   importDocs,
+  isSpreadsheetPath,
   openDataDir,
+  openExternal,
   pinList,
   pinSet,
   readDoc,
@@ -123,6 +126,17 @@ export const state = reactive({
   dataFallback: false,
   charCount: 0,
   cursor: { line: 1, col: 1 },
+  /** 当前只读表格工作簿的状态（供状态栏展示），非表格标签时为 null */
+  xlsx: null as null | {
+    sheets: number;
+    sheetIndex: number;
+    sheetName: string;
+    rows: number;
+    cols: number;
+    truncated: boolean;
+    size: number;
+    loading: boolean;
+  },
   blockType: "paragraph",
   activeMarks: [] as string[],
   /* git 同步（详情见下方「git 同步」区块） */
@@ -196,7 +210,7 @@ export const allDocs = computed(() => {
 
 export const outline = computed<OutlineItem[]>(() => {
   const tab = activeTab.value;
-  if (!tab) return [];
+  if (!tab || tab.kind === "xlsx") return [];
   const items: OutlineItem[] = [];
   tab.content.split("\n").forEach((raw, index) => {
     const match = /^(#{1,6})\s+(.+?)\s*$/.exec(raw);
@@ -315,6 +329,7 @@ export async function useVault(path: string) {
   await flush();
   state.tabs = [];
   state.activePath = "";
+  state.xlsx = null;
   state.root = path;
   state.expanded = new Set<string>();
   await refresh();
@@ -345,6 +360,22 @@ export async function openDoc(node: FsNode) {
     return;
   }
   await flush();
+  if (isSpreadsheetPath(node.path)) {
+    // 只读表格：标签先落地，具体解析交给 XlsxViewer（按工作表懒加载并自带错误态）
+    state.tabs.push({
+      path: node.path,
+      name: stripExt(node.name),
+      content: "",
+      dirty: false,
+      kind: "xlsx",
+    });
+    state.activePath = node.path;
+    state.readonly = true;
+    state.saveState = "saved";
+    state.charCount = 0;
+    state.cursor = { line: 1, col: 1 };
+    return;
+  }
   const openTimer = window.setTimeout(() => {
     if (state.activePath !== node.path) state.fileLoading = { name: stripExt(node.name) };
   }, 150);
@@ -381,6 +412,7 @@ export async function activate(path: string) {
   state.saveState = "saved";
   const tab = state.tabs.find((t) => t.path === path);
   if (tab) {
+    if (tab.kind === "xlsx") state.readonly = true;
     state.charCount = tab.content.replace(/\s+/g, "").length;
     state.cursor = { line: 1, col: 1 };
   }
@@ -401,6 +433,7 @@ export async function closeTab(path: string) {
     const next = state.tabs[index] ?? state.tabs[index - 1] ?? null;
     state.activePath = next?.path ?? "";
     state.saveState = "saved";
+    state.readonly = next?.kind === "xlsx" ? true : state.editorMode === "source";
     state.charCount = next ? next.content.replace(/\s+/g, "").length : 0;
     state.cursor = { line: 1, col: 1 };
   }
@@ -1154,7 +1187,7 @@ export async function syncNow() {
 export async function syncOpenTabsFromDisk() {
   if (!isTauri || !state.root) return;
   for (const tab of [...state.tabs]) {
-    if (tab.path.startsWith("::")) continue;
+    if (tab.path.startsWith("::") || tab.kind === "xlsx") continue;
     let disk = "";
     try {
       disk = await readDoc(tab.path);
@@ -1455,6 +1488,35 @@ export async function importFolderInto(dir: string) {
   }
 }
 
+/** 用系统默认应用（Excel / WPS 等）打开已导入的表格文件。 */
+export async function openTableExternally(path: string) {
+  try {
+    await openExternal(path);
+  } catch (err) {
+    state.error = errorText(err);
+    showToast(errorText(err), "error", 4000);
+  }
+}
+
+/** 右键目录导入：多选 Excel 工作簿（.xlsx / .xlsm），只读预览，不修改原文件。 */
+export async function importSpreadsheets(dir: string) {
+  const picked = await open({
+    multiple: true,
+    title: "选择要导入的 Excel 工作簿",
+    filters: [{ name: "Excel 工作簿", extensions: ["xlsx", "xlsm"] }],
+  });
+  if (!picked) return;
+  const sources = Array.isArray(picked) ? picked : [picked];
+  try {
+    const report = await importDocs(dir, sources);
+    state.expanded.add(dir);
+    await refresh();
+    notify(`${describeReport(report)}。表格将以只读方式预览，不会修改原文件。`);
+  } catch (err) {
+    state.error = errorText(err);
+  }
+}
+
 function describeReport(report: ImportReport): string {
   const parts = [`导入 ${report.imported} 个文件`];
   if (report.renamed.length) {
@@ -1500,6 +1562,21 @@ export async function exportAll() {
 
 /** 导出单个文档或文件夹：文档导出 .md（小图内嵌），文件夹导出 zip。 */
 export async function exportNode(node: FsNode) {
+  if (!node.isDir && isSpreadsheetPath(node.path)) {
+    const dest = await save({
+      title: "导出表格",
+      defaultPath: node.name,
+      filters: [{ name: "Excel 工作簿", extensions: ["xlsx", "xlsm"] }],
+    });
+    if (!dest) return;
+    try {
+      const report = await exportFile(node.path, dest);
+      notify(`导出完成：已保存到 ${dest}（${formatBytes(report.bytes)}）。`);
+    } catch (err) {
+      state.error = errorText(err);
+    }
+    return;
+  }
   const dest = await save({
     title: node.isDir ? "导出文件夹 (zip)" : "导出文档",
     defaultPath: node.isDir ? `${node.name}.zip` : node.name,
@@ -1562,7 +1639,7 @@ export function markDirty(path: string, content: string) {
 }
 
 export async function saveTab(tab: Tab) {
-  if (!tab.dirty || isUntitledPath(tab.path)) return;
+  if (tab.kind === "xlsx" || !tab.dirty || isUntitledPath(tab.path)) return;
   state.saveState = "saving";
   try {
     await writeDoc(tab.path, tab.content);
@@ -1617,7 +1694,7 @@ async function materializeTab(tab: Tab) {
 export async function saveActive() {
   window.clearTimeout(saveTimer);
   const tab = activeTab.value;
-  if (!tab) return;
+  if (!tab || tab.kind === "xlsx") return;
   if (isUntitledPath(tab.path)) {
     if (tab.dirty || tab.content.trim()) await materializeTab(tab);
     return;
@@ -1635,6 +1712,7 @@ export async function flush() {
 /** 阅读 / 编辑切换；切回阅读前先把改动写盘。富文本模式没有阅读态。 */
 export async function toggleReadonly() {
   if (state.editorMode === "rich") return;
+  if (activeTab.value?.kind === "xlsx") return;
   if (!state.readonly) {
     await flush();
     state.readonly = true;

@@ -26,6 +26,7 @@ import { NodeSelection, TextSelection } from "@milkdown/prose/state";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/acrylic.css";
+import "./styles/xlsx.css";
 
 const q = new URLSearchParams(location.search);
 // 把运行时错误写进 title，headless dump-dom 可以直接读

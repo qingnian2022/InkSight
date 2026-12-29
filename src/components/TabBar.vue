@@ -209,14 +209,14 @@ function onBarDoubleClick(event: MouseEvent) {
         v-for="tab in state.tabs"
         :key="tab.path"
         class="tab"
-        :class="{ active: tab.path === state.activePath, dirty: tab.dirty }"
+        :class="{ active: tab.path === state.activePath, dirty: tab.dirty, 'xlsx-tab': tab.kind === 'xlsx' }"
         role="tab"
         :aria-selected="tab.path === state.activePath"
         :title="tab.path"
         @click="activate(tab.path)"
         @auxclick="onTabAux($event, tab.path)"
       >
-        <Icon name="file" :size="14" />
+        <Icon :name="tab.kind === 'xlsx' ? 'table' : 'file'" :size="14" />
         <span v-if="tab.dirty" class="dot" title="未保存" />
         <span class="name" :data-text="tab.name"><span class="name-text">{{ tab.name }}</span></span>
         <button class="close" aria-label="关闭文件" title="关闭 Ctrl+W" @click.stop="closeTab(tab.path)">

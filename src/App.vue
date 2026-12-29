@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { listen } from "@tauri-apps/api/event";
 import { playDocEnter, playEntrance, playSidebarToggle } from "./ui/motion";
 import ContextMenu from "./components/ContextMenu.vue";
@@ -24,6 +24,7 @@ import { openContextMenu, type CtxItem } from "./ui/contextMenu";
 import { getPmView } from "./editor/pmViewRef";
 import type { TableCmd } from "./editor/tableCmds";
 import {
+  activeTab,
   closeTab,
   createDirIn,
   createDocIn,
@@ -33,12 +34,14 @@ import {
   exportNode,
   importFolderInto,
   importInto,
+  importSpreadsheets,
   init,
   isPinned,
   locateNode,
   newDoc,
   newDocFromTemplate,
   notify,
+  openTableExternally,
   parentDirOf,
   refresh,
   renamePath,
@@ -49,6 +52,7 @@ import {
   toggleReadonly,
   trashPath,
 } from "./store";
+import { isSpreadsheetPath } from "./api";
 
 /** 表格命令按需加载：prosemirror 体系不进首屏 */
 function tableCmd(cmd: TableCmd) {
@@ -164,21 +168,38 @@ async function pasteInto(el: HTMLElement) {
   );
 }
 
+/** 当前标签是否为只读表格 */
+const isXlsxTab = computed(() => activeTab.value?.kind === "xlsx");
+
 /** 目录树节点的专属菜单：新增 / 复制 / 重命名 / 删除 */
 function treeMenuItems(isDir: boolean, path: string, name: string): CtxItem[] {
-  const label = name.replace(/\.mdx?$/i, "");
+  const label = name.replace(/\.(?:mdx?|xlsx|xlsm)$/i, "");
   if (isDir) {
     return [
       { label: isPinned(path) ? "取消置顶" : "置顶", action: () => void togglePin(path) },
       { label: "新建文档", action: () => void createDocIn(path) },
       { label: "新建子文件夹", action: () => void createDirIn(path) },
       { label: "导入 Markdown…（文件，可多选）", action: () => void importInto(path) },
+      { label: "导入表格（.xlsx / .xlsm）…", action: () => void importSpreadsheets(path) },
       { label: "导入文件夹…（可多选）", action: () => void importFolderInto(path) },
       { separator: true, label: "" },
       { label: "复制文件夹", action: () => void duplicateNode(locateNode(path)!) },
       { label: "重命名", shortcut: "F2", action: () => void renamePath(path, name) },
       { label: "复制路径", action: () => void copyNodePath(path) },
       { label: "导出此文件夹 (zip)", action: () => void exportNode(locateNode(path)!) },
+      { separator: true, label: "" },
+      { label: "删除", shortcut: "Del", action: () => void trashPath(path, name) },
+    ];
+  }
+  if (isSpreadsheetPath(path)) {
+    return [
+      { label: isPinned(path) ? "取消置顶" : "置顶", action: () => void togglePin(path) },
+      { label: "用系统默认应用打开", action: () => void openTableExternally(path) },
+      { separator: true, label: "" },
+      { label: `复制「${label}」副本`, action: () => void duplicateNode(locateNode(path)!) },
+      { label: "重命名", shortcut: "F2", action: () => void renamePath(path, name) },
+      { label: "复制路径", action: () => void copyNodePath(path) },
+      { label: "导出此表格", action: () => void exportNode(locateNode(path)!) },
       { separator: true, label: "" },
       { label: "删除", shortcut: "Del", action: () => void trashPath(path, name) },
     ];
@@ -224,6 +245,7 @@ function onContextMenu(e: MouseEvent) {
         { label: "新建文档", shortcut: "Ctrl+N", action: () => void createDocIn(state.root) },
         { label: "新建文件夹", action: () => void createDirIn(state.root) },
         { label: "导入 Markdown…（到根目录）", action: () => void importInto(state.root) },
+        { label: "导入表格（.xlsx / .xlsm）…", action: () => void importSpreadsheets(state.root) },
         { label: "导入文件夹…（到根目录）", action: () => void importFolderInto(state.root) },
         { separator: true, label: "" },
         { label: "导出整库 (zip)", action: () => void exportAll() },
@@ -392,10 +414,10 @@ onBeforeUnmount(() => {
       />
       <div class="main">
         <TabBar />
-        <EditorToolbar v-if="state.editorMode === 'source'" />
+        <EditorToolbar v-if="state.editorMode === 'source' && !isXlsxTab" />
         <div class="ed-row">
           <EditorPane />
-          <OutlineDrawer />
+          <OutlineDrawer v-if="!isXlsxTab" />
         </div>
       </div>
     </div>

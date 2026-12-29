@@ -1,0 +1,573 @@
+/* ============================================================
+   只读表格预览（.xlsx / .xlsm） —— 方案 A · 工作表视图
+   沿用 Arke 亚克力 token，不新增硬编码主色
+   ============================================================ */
+
+.xlsx-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- 顶部悬浮工具条 ---------- */
+
+.xv-bar {
+  margin: 8px 10px !important;
+  padding: 0 8px !important;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.xv-bar-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xv-file-chip {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.xv-name {
+  min-width: 0;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.8px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text-primary);
+}
+
+.xv-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.xv-bar .md-tb-divider {
+  height: 18px;
+  margin: 0 3px;
+}
+
+.xv-addr {
+  flex: none;
+  min-width: 36px;
+  height: 24px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--tint-line);
+  background: var(--tint-glass);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.xv-fx {
+  flex: none;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.xv-formula {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.xv-bar-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.md-toolbar .xv-tool {
+  width: auto;
+  min-width: 30px;
+  height: 32px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.md-toolbar .xv-tool:hover {
+  color: var(--text-primary);
+}
+
+.md-toolbar .xv-tool.xv-icononly {
+  width: 32px;
+  padding: 0;
+}
+
+.md-toolbar .xv-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ---------- 网格卡片 ---------- */
+
+.xv-card {
+  flex: 1;
+  min-height: 0;
+  margin: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid var(--tbl-line);
+  background: color-mix(in srgb, var(--surface-solid) 48%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.03);
+}
+
+:root[data-theme="dark"] .xv-card {
+  box-shadow: none;
+}
+
+.xv-gridwrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  outline: none;
+}
+
+.xv-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.xv-table th,
+.xv-table td {
+  box-sizing: border-box;
+}
+
+/* ---------- 列头 / 行号 ---------- */
+
+.xv-corner,
+.xv-ch {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  height: 28px;
+  padding: 0;
+  text-align: center;
+  font: 500 10.5px/1 var(--font-mono);
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--surface-solid) 93%, transparent);
+  border-right: 1px solid var(--tbl-line-soft);
+  border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+
+.xv-corner {
+  left: 0;
+  z-index: 6;
+  width: 42px;
+  border-right-color: var(--border);
+}
+
+.xv-ch.active {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.xv-rh {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 42px;
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+  font: 500 10.5px/1 var(--font-mono);
+  color: var(--text-tertiary);
+  background: color-mix(in srgb, var(--surface-solid) 93%, transparent);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--tbl-line-soft);
+  user-select: none;
+}
+
+.xv-rh.active {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+/* ---------- 数据单元格 ---------- */
+
+.xv-row {
+  height: 24px;
+}
+
+.xv-td {
+  padding: 0 9px;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--cell-color, var(--text-primary));
+  background-color: transparent;
+  background-image: linear-gradient(var(--cell-fill, transparent), var(--cell-fill, transparent));
+  border-right: 1px solid var(--tbl-line-soft);
+  border-bottom: 1px solid var(--tbl-line-soft);
+  cursor: cell;
+}
+
+/* 深色下单元格色值由 XlsxViewer 预先提亮/转 translucent，这里不再二次混色 */
+.xv-celltext {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xv-td.wrap .xv-celltext {
+  display: block;
+  white-space: pre-wrap;
+  overflow: hidden;
+}
+
+.xv-td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.xv-td.date {
+  font-variant-numeric: tabular-nums;
+  color: var(--cell-color, var(--text-secondary));
+}
+
+.xv-td.err {
+  color: var(--danger);
+}
+
+.xv-row:hover .xv-td {
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--tbl-hover) 100%, transparent);
+}
+
+.xv-td.sel {
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    color-mix(in srgb, var(--accent) 10%, transparent)
+  );
+}
+
+/* ---------- 冻结行 ---------- */
+
+.xv-frozen-row {
+  position: relative;
+  z-index: 3;
+}
+
+.xv-frozen-row .xv-rh,
+.xv-frozen-row .xv-td {
+  position: sticky;
+  z-index: 3;
+}
+
+.xv-frozen-row .xv-rh {
+  z-index: 5;
+  background-image: linear-gradient(
+    var(--cell-fill, transparent),
+    var(--cell-fill, transparent)
+  );
+  background-color: var(--surface-solid);
+}
+
+.xv-frozen-row .xv-td {
+  background-image:
+    linear-gradient(var(--cell-fill, transparent), var(--cell-fill, transparent)),
+    linear-gradient(var(--surface-solid), var(--surface-solid));
+}
+
+.xv-frozen-row .xv-td.sel,
+.xv-frozen-row .xv-rh.active {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      color-mix(in srgb, var(--accent) 12%, transparent)
+    ),
+    linear-gradient(var(--surface-solid), var(--surface-solid));
+}
+
+/* 滚动占位行 */
+.xv-spacer td {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  font-size: 0;
+}
+
+/* ---------- 底部工作表标签栏 ---------- */
+
+.xv-sheetbar {
+  flex: none;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-solid) 40%, transparent);
+}
+
+.xv-sheets {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.xv-sheets::-webkit-scrollbar {
+  display: none;
+}
+
+.xv-sheet {
+  height: 28px;
+  padding: 0 11px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12.2px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.xv-sheet:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.xv-sheet.on {
+  color: var(--accent-ink);
+  font-weight: 600;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.xv-sheet-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+  flex: none;
+}
+
+.xv-sheet.on .xv-sheet-dot {
+  opacity: 1;
+}
+
+.xv-meta {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.xv-trunc,
+.xv-freeze-hint {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-secondary);
+}
+
+.xv-trunc {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+/* ---------- 加载 / 错误状态 ---------- */
+
+.xv-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 36px 28px;
+  text-align: center;
+}
+
+.xv-state-inline {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.xv-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-top-color: var(--accent);
+  animation: xv-spin 0.8s linear infinite;
+}
+
+@keyframes xv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.xv-state-ico {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+
+.xv-state-title {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.xv-state-msg {
+  max-width: 440px;
+  font-size: 12.2px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
+.xv-state-actions {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xv-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  box-shadow: inset 0 0 0 0.75px var(--border);
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+
+.xv-btn:hover {
+  color: var(--text-primary);
+  background: var(--surface-hover);
+}
+
+.xv-btn.primary {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 0.75px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.xv-btn.primary:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* ---------- 状态栏只读标识 ---------- */
+
+.status-xlsx-ro {
+  cursor: default;
+}
+
+.status-dot.xstatus-ro {
+  background: var(--accent);
+  opacity: 0.75;
+}
+
+.xlsx-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 46vw;
+}
+
+/* ---------- 目录树 / 标签栏里的表格标识 ---------- */
+
+.file-ico.xlsx-ico {
+  color: var(--accent-ink);
+}
+
+.tab.xlsx-tab > svg {
+  color: var(--accent-ink);
+}

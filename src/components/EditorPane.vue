@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { EditorView } from "@codemirror/view";
 import { createEditorState, editableCompartment } from "../editor/setup";
 import { setView } from "../editor/viewRef";
 import { activeTab, finishTabReload, newDoc, state } from "../store";
 import Icon from "./Icon.vue";
+import XlsxViewer from "./XlsxViewer.vue";
 
 // Crepe 会捎带 @codemirror/language-data 的全部语言包，按需加载以免拖慢首屏
 const RichEditor = defineAsyncComponent(() => import("./RichEditor.vue"));
+
+/** 当前打开的是只读表格（.xlsx / .xlsm） */
+const isXlsxTab = computed(() => activeTab.value?.kind === "xlsx" && !!state.activePath);
 
 const host = ref<HTMLElement | null>(null);
 let view: EditorView | null = null;
@@ -23,13 +27,15 @@ function teardown() {
 }
 
 async function syncEditor() {
-  if (!state.activePath || state.editorMode !== "source") {
+  const tab = activeTab.value;
+  if (!state.activePath || state.editorMode !== "source" || tab?.kind === "xlsx") {
     teardown();
     return;
   }
-
-  const tab = activeTab.value;
-  if (!tab) return;
+  if (!tab) {
+    teardown();
+    return;
+  }
 
   await nextTick();
   if (!host.value) return;
@@ -92,7 +98,9 @@ watch(
 
 <template>
   <div class="editor-wrap">
-    <RichEditor v-if="state.activePath && state.editorMode === 'rich'" />
+    <XlsxViewer v-if="isXlsxTab" :path="state.activePath" />
+
+    <RichEditor v-else-if="state.activePath && state.editorMode === 'rich'" />
 
     <div
       v-else-if="state.activePath"

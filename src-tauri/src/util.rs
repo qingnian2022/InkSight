@@ -10,6 +10,15 @@ pub(crate) fn is_markdown(path: &Path) -> bool {
     }
 }
 
+/// 是否为只读预览的电子表格（.xlsx / .xlsm，大小写不敏感）。
+/// 老式 .xls 是二进制 BIFF 格式，不走这条路径。
+pub(crate) fn is_spreadsheet(path: &Path) -> bool {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) => matches!(ext.to_ascii_lowercase().as_str(), "xlsx" | "xlsm"),
+        None => false,
+    }
+}
+
 /// 清洗用户输入的名称：Windows 非法字符替换为 `_`，去掉首尾空白与点，
 /// 空名回退「未命名」，最长 80 字符。
 pub(crate) fn sanitize_name(raw: &str) -> String {

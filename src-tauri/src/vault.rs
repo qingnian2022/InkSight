@@ -5,7 +5,7 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 use crate::pins::{load_pins, PINNED_FOLDER_PATH};
-use crate::util::is_markdown;
+use crate::util::{is_markdown, is_spreadsheet};
 
 const MAX_DEPTH: usize = 12;
 const SKIP_DIRS: [&str; 5] = [".git", ".trash", "node_modules", "target", ".obsidian"];
@@ -55,7 +55,7 @@ fn scan(dir: &Path, depth: usize) -> Vec<FsNode> {
                 children: Some(scan(&path, depth + 1)),
                 is_virtual: None,
             });
-        } else if is_markdown(&path) {
+        } else if is_markdown(&path) || is_spreadsheet(&path) {
             files.push(FsNode {
                 name,
                 path: path.to_string_lossy().into_owned(),

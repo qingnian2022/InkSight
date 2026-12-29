@@ -3,7 +3,7 @@
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-use crate::util::{is_markdown, sanitize_name, unique_path};
+use crate::util::{is_markdown, is_spreadsheet, sanitize_name, unique_path};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,7 +55,7 @@ pub fn import_docs(dest_dir: String, sources: Vec<String>) -> Result<ImportRepor
             }
             report.imported += count_files(&target);
         } else if src.is_file() {
-            if !is_markdown(&src) {
+            if !is_markdown(&src) && !is_spreadsheet(&src) {
                 continue;
             }
             let target = unique_path(&dest, &name);

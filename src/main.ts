@@ -6,6 +6,7 @@ import "@fontsource/jetbrains-mono/latin-700.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/acrylic.css";
+import "./styles/xlsx.css";
 import App from "./App.vue";
 import { installBrowserLocks } from "./ui/browserLocks";
 

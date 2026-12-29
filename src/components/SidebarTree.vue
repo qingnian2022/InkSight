@@ -16,6 +16,7 @@ import {
   visibleRows,
 } from "../store";
 import type { FsNode } from "../types";
+import { isSpreadsheetPath } from "../api";
 import Icon from "./Icon.vue";
 import SidebarGlyph from "./SidebarGlyph.vue";
 
@@ -81,7 +82,11 @@ function onRow(node: FsNode) {
 const drag = ref<{ path: string; name: string; isDir: boolean } | null>(null);
 const ghost = ref<{ x: number; y: number } | null>(null);
 const drop = ref<{ highlight: string; targetDir: string; ok: boolean } | null>(null);
-const dragIcon = computed(() => (drag.value?.isDir ? "folder" : "file"));
+const dragIcon = computed(() => {
+  if (drag.value?.isDir) return "folder";
+  if (drag.value?.path && isSpreadsheetPath(drag.value.path)) return "table";
+  return "file";
+});
 
 let armed: { path: string; name: string; isDir: boolean; el: HTMLElement } | null = null;
 let startPt: { x: number; y: number } | null = null;
@@ -393,8 +398,8 @@ const rowsWithSep = computed(() => {
           <span v-else-if="row.node.isVirtual" class="pin-head-ico">
             <Icon name="pin" :size="14" />
           </span>
-          <span v-else class="file-ico">
-            <Icon name="file" :size="15" />
+          <span v-else class="file-ico" :class="{ 'xlsx-ico': isSpreadsheetPath(row.node.path) }">
+            <Icon :name="isSpreadsheetPath(row.node.path) ? 'table' : 'file'" :size="15" />
           </span>
           <span class="label">{{ row.node.name }}</span>
           <span

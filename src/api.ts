@@ -25,6 +25,87 @@ export const readDoc = (path: string) => invoke<string>("doc_read", { path });
 export const writeDoc = (path: string, content: string) =>
   invoke<void>("doc_write", { path, content });
 
+/* ---------- 只读表格（.xlsx / .xlsm）---------- */
+
+export interface XlsxStyle {
+  bold?: boolean;
+  italic?: boolean;
+  strike?: boolean;
+  underline?: boolean;
+  wrap?: boolean;
+  color?: string;
+  fill?: string;
+  align?: "left" | "center" | "right" | string;
+  valign?: "top" | "center" | "bottom" | string;
+  size?: number;
+}
+
+export interface XlsxCell {
+  /** 列号（0 起始） */
+  c: number;
+  text: string;
+  kind: "text" | "number" | "date" | "bool" | "error" | string;
+  formula?: string;
+  style?: XlsxStyle;
+}
+
+export interface XlsxRow {
+  r: number;
+  h?: number;
+  cells: XlsxCell[];
+}
+
+export interface XlsxCol {
+  c: number;
+  width: number;
+}
+
+export interface XlsxMerge {
+  r: number;
+  c: number;
+  rowspan: number;
+  colspan: number;
+}
+
+export interface XlsxFreeze {
+  rows: number;
+  cols: number;
+}
+
+export interface XlsxSheet {
+  name: string;
+  rowCount: number;
+  colCount: number;
+  defaultRowHeight: number;
+  defaultColWidth: number;
+  rows: XlsxRow[];
+  cols: XlsxCol[];
+  merges: XlsxMerge[];
+  freeze?: XlsxFreeze;
+  truncated: boolean;
+}
+
+export interface XlsxSheetMeta {
+  name: string;
+}
+
+export interface XlsxInfo {
+  fileName: string;
+  size: number;
+  modified: number;
+  sheets: XlsxSheetMeta[];
+}
+
+/** 读取工作簿目录（工作表名与文件信息），不解析具体单元格。 */
+export const xlsxInfo = (path: string) => invoke<XlsxInfo>("xlsx_info", { path });
+
+/** 解析指定序号（0 起始）的工作表数据。 */
+export const xlsxSheet = (path: string, index: number) =>
+  invoke<XlsxSheet>("xlsx_sheet", { path, index });
+
+/** 用系统默认应用（Excel / WPS 等）打开文件。 */
+export const openExternal = (path: string) => invoke<void>("open_external", { path });
+
 export const createDoc = (dir: string, name: string) =>
   invoke<string>("doc_create", { dir, name });
 
@@ -165,7 +246,12 @@ export function dirName(path: string): string {
 }
 
 export function stripExt(name: string): string {
-  return name.replace(/\.mdx?$/i, "");
+  return name.replace(/\.(?:mdx?|xlsx|xlsm)$/i, "");
+}
+
+/** 是否为只读预览的电子表格文件（.xlsx / .xlsm）。 */
+export function isSpreadsheetPath(path: string): boolean {
+  return /\.(?:xlsx|xlsm)$/i.test(path);
 }
 
 export function errorText(err: unknown): string {

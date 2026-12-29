@@ -24,6 +24,7 @@ mod template;
 mod tray;
 mod util;
 mod vault;
+mod xlsx;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -140,6 +141,9 @@ pub fn run() {
             template::template_delete,
             pins::pin_list,
             pins::pin_set,
+            xlsx::xlsx_info,
+            xlsx::xlsx_sheet,
+            xlsx::open_external,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
