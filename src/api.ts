@@ -38,6 +38,7 @@ export interface XlsxStyle {
   align?: "left" | "center" | "right" | string;
   valign?: "top" | "center" | "bottom" | string;
   size?: number;
+  numFmt?: string;
 }
 
 export interface XlsxCell {
@@ -46,6 +47,8 @@ export interface XlsxCell {
   text: string;
   kind: "text" | "number" | "date" | "bool" | "error" | string;
   formula?: string;
+  /** 数字/日期单元格的原始数值（公式缓存数字也带），编辑与公式求值使用 */
+  rawNumber?: number;
   style?: XlsxStyle;
 }
 
@@ -105,6 +108,62 @@ export const xlsxSheet = (path: string, index: number) =>
 
 /** 用系统默认应用（Excel / WPS 等）打开文件。 */
 export const openExternal = (path: string) => invoke<void>("open_external", { path });
+
+/* ---------- 表格编辑操作与写回 ---------- */
+
+export type XlsxFormulaResultKind = "number" | "text" | "bool" | "error" | "blank";
+
+export interface XlsxFormulaResult {
+  kind: XlsxFormulaResultKind;
+  number?: number;
+  text?: string;
+  bool?: boolean;
+}
+
+export type XlsxCellInput =
+  | { kind: "blank" }
+  | { kind: "text"; text: string }
+  | { kind: "number"; value: number }
+  | { kind: "bool"; value: boolean }
+  | { kind: "error"; text: string }
+  | { kind: "formula"; formula: string; cached?: XlsxFormulaResult };
+
+export interface XlsxStylePatch {
+  bold?: boolean;
+  italic?: boolean;
+  strike?: boolean;
+  underline?: boolean;
+  wrap?: boolean;
+  size?: number;
+  color?: string;
+  fill?: string;
+  align?: string;
+  valign?: string;
+  numFmt?: string;
+}
+
+export interface XlsxCellUpdate {
+  r: number;
+  c: number;
+  value?: XlsxCellInput;
+  style?: XlsxStylePatch;
+}
+
+export type XlsxOp =
+  | { type: "setCells"; sheet: string; cells: XlsxCellUpdate[] }
+  | { type: "merge"; sheet: string; r: number; c: number; rowspan: number; colspan: number }
+  | { type: "unmerge"; sheet: string; r: number; c: number }
+  | { type: "insertRows"; sheet: string; at: number; count: number }
+  | { type: "deleteRows"; sheet: string; at: number; count: number }
+  | { type: "insertCols"; sheet: string; at: number; count: number }
+  | { type: "deleteCols"; sheet: string; at: number; count: number }
+  | { type: "addSheet"; name: string }
+  | { type: "renameSheet"; old: string; new: string }
+  | { type: "deleteSheet"; name: string };
+
+/** 把编辑操作写回 .xlsx 文件，返回保存后的最新工作簿信息。 */
+export const xlsxSave = (path: string, ops: XlsxOp[]) =>
+  invoke<XlsxInfo>("xlsx_save", { path, ops });
 
 export const createDoc = (dir: string, name: string) =>
   invoke<string>("doc_create", { dir, name });

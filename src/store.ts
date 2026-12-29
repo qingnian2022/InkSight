@@ -27,6 +27,7 @@ import {
 } from "./api";
 import type { FsNode, OutlineItem, SaveState, Tab } from "./types";
 import type { ImportReport } from "./api";
+import { saveXlsxSession } from "./xlsx/session";
 import { namePromptState, openNamePrompt } from "./ui/namePrompt";
 import { openConfirm } from "./ui/confirmPrompt";
 import { showToast } from "./ui/toast";
@@ -136,7 +137,10 @@ export const state = reactive({
     truncated: boolean;
     size: number;
     loading: boolean;
+    editable: boolean;
   },
+  /** 表格保存成功后的递增令牌：XlsxViewer 监听它重读工作簿 */
+  xlsxEpoch: 0,
   blockType: "paragraph",
   activeMarks: [] as string[],
   /* git 同步（详情见下方「git 同步」区块） */
@@ -361,7 +365,7 @@ export async function openDoc(node: FsNode) {
   }
   await flush();
   if (isSpreadsheetPath(node.path)) {
-    // 只读表格：标签先落地，具体解析交给 XlsxViewer（按工作表懒加载并自带错误态）
+    // 表格标签先落地，解析与编辑状态交给 XlsxViewer / xlsx session（按工作表懒加载并自带错误态）
     state.tabs.push({
       path: node.path,
       name: stripExt(node.name),
@@ -421,6 +425,10 @@ export async function activate(path: string) {
 export async function closeTab(path: string) {
   const index = state.tabs.findIndex((t) => t.path === path);
   if (index < 0) return;
+  const closing = state.tabs[index];
+  if (closing.kind === "xlsx" && closing.dirty) {
+    if (!window.confirm(`「${closing.name}」有未保存的修改，仍要关闭吗？`)) return;
+  }
   if (state.activePath === path) {
     // 同 activate：写盘后台进行，不拖慢关闭/切换
     void flush();
@@ -1639,9 +1647,18 @@ export function markDirty(path: string, content: string) {
 }
 
 export async function saveTab(tab: Tab) {
-  if (tab.kind === "xlsx" || !tab.dirty || isUntitledPath(tab.path)) return;
+  if (!tab.dirty || isUntitledPath(tab.path)) return;
   state.saveState = "saving";
   try {
+    if (tab.kind === "xlsx") {
+      await saveXlsxSession(tab.path);
+      tab.dirty = false;
+      state.saveState = "saved";
+      state.error = "";
+      state.xlsxEpoch += 1;
+      scheduleSync();
+      return;
+    }
     await writeDoc(tab.path, tab.content);
     tab.dirty = false;
     tab.base = tab.content;
@@ -1694,7 +1711,11 @@ async function materializeTab(tab: Tab) {
 export async function saveActive() {
   window.clearTimeout(saveTimer);
   const tab = activeTab.value;
-  if (!tab || tab.kind === "xlsx") return;
+  if (!tab) return;
+  if (tab.kind === "xlsx") {
+    if (tab.dirty) await saveTab(tab);
+    return;
+  }
   if (isUntitledPath(tab.path)) {
     if (tab.dirty || tab.content.trim()) await materializeTab(tab);
     return;
@@ -1702,10 +1723,11 @@ export async function saveActive() {
   if (tab.dirty) await saveTab(tab);
 }
 
-/** 切换文档 / 关闭标签前的静默写盘；未命名文档跳过（不能替用户决定落盘位置）。 */
+/** 切换文档 / 关闭标签前的静默写盘；未命名文档跳过（不能替用户决定落盘位置）。表格保留会话内未保存状态，手动保存。 */
 export async function flush() {
   window.clearTimeout(saveTimer);
   const tab = activeTab.value;
+  if (tab?.kind === "xlsx") return;
   if (tab?.dirty && !isUntitledPath(tab.path)) await saveTab(tab);
 }
 

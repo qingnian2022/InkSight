@@ -63,10 +63,18 @@ function formatSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+const xlsxEditable = computed(() => state.xlsx?.editable !== false);
+const xlsxStatusText = computed(() => {
+  if (state.xlsx && !xlsxEditable.value) return "只读（宏保护）";
+  return statusText.value;
+});
 const xlsxTitle = computed(() => {
   const x = state.xlsx;
-  if (!x) return "只读预览：不会修改原文件";
-  return `只读预览：不会修改原文件 · ${formatSize(x.size)} · ${x.sheets} 个工作表`;
+  const size = x ? formatSize(x.size) : "";
+  if (!xlsxEditable.value) {
+    return `只读预览：为保护宏内容不写回原文件${size ? ` · ${size}` : ""}`;
+  }
+  return `点击立即保存写回原文件 Ctrl+S${size ? ` · ${size}` : ""} · ${x?.sheets ?? 0} 个工作表`;
 });
 const path = computed(() => {
   const full = state.activePath;
@@ -88,10 +96,18 @@ const path = computed(() => {
     </button>
     <span class="status-sep" />
 
-    <span v-if="isXlsx" class="status-btn status-xlsx-ro" :title="xlsxTitle">
-      <span class="status-dot xstatus-ro" />
-      <span class="status-text">只读预览</span>
-    </span>
+    <button
+      v-if="isXlsx"
+      class="status-btn status-xlsx-ro"
+      :class="{ readonly: !xlsxEditable }"
+      :title="xlsxTitle"
+      @click="xlsxEditable && saveActive()"
+    >
+      <span class="status-dot" :class="xlsxEditable ? dotClass : 'xstatus-ro'" />
+      <span class="status-text" :class="{ error: state.saveState === 'error' }">
+        {{ xlsxStatusText }}
+      </span>
+    </button>
     <button v-else class="status-btn" title="点击立即保存 Ctrl+S" @click="saveActive">
       <span class="status-dot" :class="dotClass" />
       <span class="status-text" :class="{ error: state.saveState === 'error' }">

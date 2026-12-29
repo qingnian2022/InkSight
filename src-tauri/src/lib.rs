@@ -25,6 +25,7 @@ mod tray;
 mod util;
 mod vault;
 mod xlsx;
+mod xlsx_edit;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -144,6 +145,7 @@ pub fn run() {
             xlsx::xlsx_info,
             xlsx::xlsx_sheet,
             xlsx::open_external,
+            xlsx_edit::xlsx_save,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

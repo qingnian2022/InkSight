@@ -28,29 +28,29 @@ const MAX_COLS: usize = 100;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxInfo {
-    file_name: String,
-    size: u64,
-    modified: i64,
-    sheets: Vec<XlsxSheetMeta>,
+    pub(crate) file_name: String,
+    pub(crate) size: u64,
+    pub(crate) modified: i64,
+    pub(crate) sheets: Vec<XlsxSheetMeta>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxSheetMeta {
-    name: String,
+    pub(crate) name: String,
 }
 
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxSheet {
-    name: String,
-    row_count: usize,
-    col_count: usize,
+    pub(crate) name: String,
+    pub(crate) row_count: usize,
+    pub(crate) col_count: usize,
     default_row_height: f32,
     default_col_width: f32,
-    rows: Vec<XlsxRow>,
+    pub(crate) rows: Vec<XlsxRow>,
     cols: Vec<XlsxCol>,
-    merges: Vec<XlsxMerge>,
+    pub(crate) merges: Vec<XlsxMerge>,
     #[serde(skip_serializing_if = "Option::is_none")]
     freeze: Option<XlsxFreeze>,
     truncated: bool,
@@ -59,10 +59,10 @@ pub struct XlsxSheet {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxRow {
-    r: usize,
+    pub(crate) r: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     h: Option<f32>,
-    cells: Vec<XlsxCell>,
+    pub(crate) cells: Vec<XlsxCell>,
 }
 
 #[derive(Serialize)]
@@ -75,10 +75,10 @@ pub struct XlsxCol {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxMerge {
-    r: usize,
-    c: usize,
-    rowspan: usize,
-    colspan: usize,
+    pub(crate) r: usize,
+    pub(crate) c: usize,
+    pub(crate) rowspan: usize,
+    pub(crate) colspan: usize,
 }
 
 #[derive(Serialize)]
@@ -92,40 +92,46 @@ pub struct XlsxFreeze {
 #[serde(rename_all = "camelCase")]
 pub struct XlsxStyle {
     #[serde(skip_serializing_if = "Option::is_none")]
-    bold: Option<bool>,
+    pub(crate) bold: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    italic: Option<bool>,
+    pub(crate) italic: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    strike: Option<bool>,
+    pub(crate) strike: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    underline: Option<bool>,
+    pub(crate) underline: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    wrap: Option<bool>,
+    pub(crate) wrap: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    color: Option<String>,
+    pub(crate) color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    fill: Option<String>,
+    pub(crate) fill: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    align: Option<String>,
+    pub(crate) align: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    valign: Option<String>,
+    pub(crate) valign: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    size: Option<f32>,
+    pub(crate) size: Option<f32>,
+    /// 原始数字格式码（General 不输出）；用于编辑时保留/展示数字格式
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) num_fmt: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XlsxCell {
     /// 列号（0 起始）
-    c: usize,
+    pub(crate) c: usize,
     /// 格式化后的显示文本
-    text: String,
+    pub(crate) text: String,
     /// text / number / date / bool / error
-    kind: &'static str,
+    pub(crate) kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
-    formula: Option<String>,
+    pub(crate) formula: Option<String>,
+    /// 数字/日期单元格的原始数值（公式缓存数字也会带上），编辑和公式求值使用
     #[serde(skip_serializing_if = "Option::is_none")]
-    style: Option<XlsxStyle>,
+    pub(crate) raw_number: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) style: Option<XlsxStyle>,
 }
 
 /* ============================================================
@@ -982,6 +988,14 @@ fn build_style(styles: &StylesDef, xf: &XfDef) -> Option<XlsxStyle> {
         s.valign = Some(v.clone());
         changed = true;
     }
+    let fmt_code = format_code(styles, xf);
+    if !fmt_code.trim().is_empty()
+        && !fmt_code.eq_ignore_ascii_case("General")
+        && fmt_code.trim() != "@"
+    {
+        s.num_fmt = Some(fmt_code.into_owned());
+        changed = true;
+    }
     if xf.wrap {
         s.wrap = Some(true);
         changed = true;
@@ -1736,6 +1750,7 @@ fn finalize_cell(
     let t = cell.t.as_str();
     let mut text = String::new();
     let mut kind: &'static str = "text";
+    let mut raw_number: Option<f64> = None;
     let xf = xf_for(styles, cell.s);
 
     match t {
@@ -1770,6 +1785,7 @@ fn finalize_cell(
             if raw_v.is_empty() {
                 text.clear();
             } else if let Ok(num) = raw_v.parse::<f64>() {
+                raw_number = Some(num);
                 let code = format_code(styles, &xf);
                 if format_has_date(&code) {
                     text = format_date(num, &code, date1904);
@@ -1813,6 +1829,7 @@ fn finalize_cell(
         text,
         kind,
         formula,
+        raw_number,
         style,
     });
     row.next_c = row.next_c.max(cell.c + 1);
@@ -1883,3 +1900,4 @@ mod tests {
         }
     }
 }
+
